@@ -19,8 +19,11 @@
     "desktop:icons": "tauri icon app-icon.png",
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
+    "typecheck:all": "tsc -b --noEmit && npm run typecheck --prefix server",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "test:all": "vitest run --reporter=dot && npm run test:run --prefix server -- --reporter=dot",
+    "check": "npm run lint && npm run typecheck:all && npm run test:all"
   },
   "dependencies": {
     "@fontsource-variable/saira": "^5.2.0",

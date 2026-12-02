@@ -53,7 +53,7 @@ In `CLAUDE.md` la guida si cita a parole («il workflow da seguire è in docs/wo
 
 ## Comandi
 
-14. **Test.** `npm test` parte in modalità watch: un agente deve usare `npm run test:run` o `npx vitest run`. I test del server si lanciano dalla cartella `server` e usano `node:sqlite` in memoria. I test di `shared/` oggi girano due volte, dalla radice e dal server (da spiegare e decidere nella Fase 2).
+14. **Test.** `npm test` parte in modalità watch: un agente deve usare `npm run test:run` o `npx vitest run`. I test del server si lanciano dalla cartella `server` e usano `node:sqlite` in memoria. I test di `shared/` girano solo con quelli del server, in Node (deciso nella Fase 2). Tutti i controlli insieme: `npm run check` (lint, `typecheck:all`, `test:all`).
 15. **Build dell'app.** Richiede `.env.production` con `VITE_CREW_API_URL`; senza, `vite.config.ts` si ferma apposta.
 16. **Rilascio** (skill `/rilascio`):
     - versione in `package.json` e `package-lock.json`; `src-tauri/tauri.conf.json` la legge da `package.json`;
