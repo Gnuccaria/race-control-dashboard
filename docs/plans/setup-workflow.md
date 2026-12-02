@@ -2,10 +2,12 @@
 
 Riferimento: `docs/workflow-agentico.md`. Branch di lavoro: `claude/ecstatic-albattani-s3jokp`. Lavori non pianificati: `docs/plans/backlog.md`.
 Regola del piano: ogni fase si chiude con i controlli verdi (dalla Fase 2 basta `npm run check`) e un commit; dopo ogni fase app, sito e server funzionano come prima.
+Niko usa Claude Code solo dal browser (sessioni cloud), mai in locale: hook e impostazioni di `.claude/` devono funzionare nel container cloud (Linux). L'app e il sito in locale li avvia Niko sul suo PC.
 
 ## Come lavoriamo con git
 - L'agente lavora solo sul suo branch `claude/*` e può farci push senza chiedere: l'ambiente cloud è temporaneo e il lavoro non deve andare perso.
-- `main` non si tocca mai: il merge lo fa Niko. Push su `main` e push forzati sono **vietati** nei permessi, non solo da confermare. I tag chiedono sempre conferma.
+- `main` non si tocca mai: si aggiorna solo con una Pull Request, e anche Niko unisce solo tramite PR. Push su `main` e push forzati sono **vietati** nei permessi, non solo da confermare. I tag chiedono sempre conferma.
+- Protezione su GitHub (attivata da Niko, verificata dall'agente con l'API): ruleset «Protezione main» sul branch predefinito, attivo, senza eccezioni; vieta cancellazione e push forzati e richiede una Pull Request (0 approvazioni).
 - Se le regole di permesso non riescono a distinguere i branch, l'agente lo dice prima di procedere e si decide insieme.
 - Dalla Fase 9: un branch per funzionalità, creato da `main` aggiornato.
 
@@ -22,8 +24,13 @@ Regola del piano: ogni fase si chiude con i controlli verdi (dalla Fase 2 basta 
   - [x] terminale: rifiutati `cat`, `head`, `grep` e `rm` con il nome intero; con i caratteri jolly rifiutati solo dopo l'hook
   - [x] git (con `--dry-run`): rifiutati `origin main`, `HEAD:main`, `--force`, `+refspec`; consentito il push sul branch `claude/*`
   - [x] lint, typecheck e test come oggi (radice e `server`)
-- [ ] **Decisione aperta**: un `git push` senza branch indicato non è riconosciuto dalle regole (dipende dal branch corrente e dal suo upstream); proposta nel messaggio di chiusura della fase
-- [ ] **Limite noto dell'hook**: blocca anche i comandi che nominano quei file solo come testo (es. un commit o uno script che li cita); per i documenti si usa lo strumento di modifica, che controlla solo il percorso
+- [x] Protezione di `main` su GitHub (ruleset «Protezione main»): attivata da Niko, verificata con l'API
+- [x] Hook `PreToolUse` sui push (`.claude/hooks/protect-main-branch.mjs`), secondo livello dopo GitHub: calcola il branch di destinazione dal comando, oppure dal branch corrente e dal suo upstream, e blocca se è `main` (anche `HEAD`, `x:main`, `--delete main`, `--all`, `--mirror`, `cd …` e `git -C …`)
+- [x] Verifiche del controllo dei push (con `--dry-run`, su un repository finto nella cartella temporanea, per non toccare `main`):
+  - [x] `git push` senza branch stando su `main`: bloccato
+  - [x] `git push origin HEAD` da `main`: bloccato
+  - [x] push dal branch `claude/*` (senza branch e con `origin claude/…`): consentito
+- [x] **Limite noto dell'hook dei file segreti**: blocca anche i comandi che nominano quei file solo come testo (es. un commit o uno script che li cita); per i documenti si usa lo strumento di modifica, che controlla solo il percorso. Per ora va bene così; se nelle prossime fasi blocca spesso, l'agente lo segnala e lo si affina
 - [x] Commit e push
 
 ## Fase 1 · Pulizia (nessun cambio di comportamento)
@@ -47,18 +54,28 @@ Regola del piano: ogni fase si chiude con i controlli verdi (dalla Fase 2 basta 
 ## Fase 3 · Avvio in locale con D1 locale e Discord di prova (opzione A)
 Oggi `npm run desktop:dev` usa `.env.production`, cioè server e database **online**.
 
-Discord di prova, a cura di Niko: un server Discord di prova e un'applicazione bot di prova, invitata solo lì. Il token del bot di prova lo mette Niko in `server/.dev.vars`: l'agente non lo legge mai e non lo chiede.
+Discord di prova, a cura di Niko (più avanti): un server Discord di prova e un'applicazione bot di prova, invitata solo lì. Il token del bot di prova lo mette Niko in `server/.dev.vars`: l'agente non lo legge mai e non lo chiede.
 
+La fase si divide in due parti.
+
+### Fase 3a · Preparazione senza Discord
 - [ ] Verificare che l'ID del server Discord e quelli dei canali degli equipaggi siano configurabili (variabili o dati) e non scritti nel codice; se non lo sono, dire a Niko cosa va cambiato **prima** di farlo
 - [ ] Dire a Niko quali permessi servono al bot di prova e quali opzioni del Developer Portal (es. Server Members Intent), guardando come il codice legge membri, ruoli e canali
-- [ ] `server/wrangler.local.jsonc` (solo sviluppo): D1 locale, R2 simulato in locale, ID del server Discord di prova, **senza** il binding Workers AI e **senza** il binding R2 `remote: true` (escluso solo qui; la rimozione da `wrangler.jsonc` è nel backlog)
+- [ ] `server/wrangler.local.jsonc` (solo sviluppo): D1 locale, R2 simulato in locale, ID del server Discord di prova (segnaposto finché Niko non lo crea), **senza** il binding Workers AI e **senza** il binding R2 `remote: true` (escluso solo qui; la rimozione da `wrangler.jsonc` è nel backlog)
 - [ ] `server/.dev.vars.example`: `DISCORD_BOT_TOKEN` del bot di prova e ID del server di prova, solo con segnaposto, mai i valori veri
 - [ ] Script `server:dev` (dalla radice): migrazioni locali + `wrangler dev` su `127.0.0.1:8787`
 - [ ] Script `desktop:dev:local` (app sul server locale); l'avvio online resta con un nome esplicito, `desktop:dev:online`; `desktop:dev` da solo non punta più alla produzione
 - [ ] Capability Tauri per `http://127.0.0.1:8787/*` solo nella configurazione di sviluppo, non nell'installer
-- [ ] Script di dati di esempio `server/scripts/seedLocal.ts`: campionato, equipaggi **collegati ai canali e ai ruoli del server di prova**, vetture, tracciati, gare con classifica, qualifiche e cambi pilota, scritti nel D1 locale (`wrangler d1 execute --local`) senza passare dall'accesso Discord; rifiuta di partire su un database non locale
-- [ ] Sezione «Ambiente locale» in `CLAUDE.md` (Fase 4) con avvio, dati di esempio e note Windows (punto 23)
-- [ ] Verifica: server, sito e app partono in locale con i dati di esempio e l'accesso dal server Discord di prova; `npm run check` verde
+- [ ] Script di dati di esempio `server/scripts/seedLocal.ts`: campionato, equipaggi **collegati ai canali e ai ruoli del server di prova** (ID presi dalla configurazione, segnaposto finché non esiste), vetture, tracciati, gare con classifica, qualifiche e cambi pilota, scritti nel D1 locale (`wrangler d1 execute --local`) senza passare dall'accesso Discord; rifiuta di partire su un database non locale
+- [ ] Sezione «Ambiente locale» in `CLAUDE.md` (Fase 4) con avvio, dati di esempio e note per il PC Windows di Niko (punto 23)
+- [ ] Verifica: il server locale parte con il D1 locale e i dati di esempio (le pagine pubbliche del sito rispondono senza accesso); `npm run check` verde
+- [ ] Commit e push
+
+### Fase 3b · Prova completa con il server e il bot di prova
+Parte quando Niko dice che server Discord e bot di prova sono pronti.
+- [ ] Niko inserisce in `server/.dev.vars` il token del bot di prova e l'ID del server di prova
+- [ ] Dati di esempio collegati ai canali e ai ruoli veri del server di prova
+- [ ] Verifica (Niko, sul suo PC): accesso all'app e al sito con un account del server di prova, ruoli riconosciuti, ticket con il messaggio del bot nel canale di prova dell'equipaggio
 - [ ] Commit e push
 
 ### Servizi in sviluppo locale con l'opzione A
