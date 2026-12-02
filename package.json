@@ -22,7 +22,7 @@
     "typecheck:all": "tsc -b --noEmit && npm run typecheck --prefix server",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:all": "vitest run --reporter=dot && npm run test:run --prefix server -- --reporter=dot",
+    "test:all": "vitest run --reporter=dot --silent=passed-only && npm run test:run --prefix server -- --reporter=dot --silent=passed-only",
     "check": "npm run lint && npm run typecheck:all && npm run test:all"
   },
   "dependencies": {

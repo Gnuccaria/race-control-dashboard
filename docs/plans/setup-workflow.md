@@ -41,7 +41,7 @@ Niko usa Claude Code solo dal browser (sessioni cloud), mai in locale: hook e im
 
 ## Fase 2 · Comandi unici
 - [x] `package.json` (radice):
-  - [x] `test:all` = test di app e sito (`vitest run`) + test del server (`npm run test:run --prefix server`), entrambi con il reporter `dot` di Vitest (un punto per test; per i test falliti nome e differenze complete)
+  - [x] `test:all` = test di app e sito (`vitest run`) + test del server (`npm run test:run --prefix server`), entrambi con il reporter `dot` di Vitest (un punto per test; per i test falliti nome e differenze complete) e `--silent=passed-only` (i messaggi in console si vedono solo per i test falliti)
   - [x] `typecheck:all` = `tsc -b --noEmit` + `npm run typecheck --prefix server`
   - [x] `check` = `lint` + `typecheck:all` + `test:all`, in sequenza: si ferma al primo controllo che fallisce, così l'errore resta in fondo all'output
 - [x] Test di `shared/`: giravano due volte, in jsdom con `src/test/setup.ts` (radice) e in Node (`server/vitest.config.ts`). Il doppione non controllava niente in più: non usano DOM, alias né `node:sqlite`, e il motore (Node, con lo stesso `Intl`) è lo stesso. Decisione di Niko (opzione B): girano **solo nel server**; `shared/**` è nell'`exclude` di `vite.config.ts`. `npm run test:run` dalla radice non li comprende più: per tutto si usa `npm run test:all`
