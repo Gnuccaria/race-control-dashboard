@@ -1,0 +1,19 @@
+# Variabili del server LOCALE (`npm run server:dev`), per il server Discord e il bot DI PROVA.
+# Copia questo file in server/.dev.vars (escluso da git) e inserisci i valori veri SOLO lì.
+# Mai i valori del server Discord vero o del bot "Michael Masi" di produzione.
+
+# Token del bot di prova (Developer Portal → applicazione del bot di prova → Bot → Reset Token).
+DISCORD_BOT_TOKEN=token-del-bot-di-prova
+
+# ID del server Discord di prova (in Discord: modalità sviluppatore → tasto destro sul server → Copia ID server).
+DISCORD_GUILD_ID=id-del-server-di-prova
+
+# ID dei ruoli nel server di prova (tasto destro sul ruolo → Copia ID ruolo).
+DISCORD_ORGANIZATION_ROLE_ID=id-ruolo-organizzazione-di-prova
+DISCORD_REQUIRED_ROLE_ID=id-ruolo-direttore-gara-di-prova
+DISCORD_STEWARDS_ROLE_ID=id-ruolo-commissari-di-prova
+
+# Dati di esempio (`npm run seed:local`): canali e ruoli degli equipaggi di prova, separati da virgole,
+# nell'ordine degli equipaggi di esempio (#7, #12, #21, #33, #44, #88). Vuoti = equipaggi senza canale o ruolo.
+SEED_CREW_CHANNEL_IDS=
+SEED_CREW_ROLE_IDS=
