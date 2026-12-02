@@ -30,7 +30,7 @@ Niko usa Claude Code solo dal browser (sessioni cloud), mai in locale: hook e im
   - [x] `git push` senza branch stando su `main`: bloccato
   - [x] `git push origin HEAD` da `main`: bloccato
   - [x] push dal branch `claude/*` (senza branch e con `origin claude/…`): consentito
-- [x] **Limite noto dell'hook dei file segreti**: blocca anche i comandi che nominano quei file solo come testo (es. un commit o uno script che li cita); per i documenti si usa lo strumento di modifica, che controlla solo il percorso. Per ora va bene così; se nelle prossime fasi blocca spesso, l'agente lo segnala e lo si affina
+- [x] **Limite noto dell'hook dei file segreti**: blocca anche i comandi che nominano quei file solo come testo (es. un commit o uno script che li cita); per i documenti si usa lo strumento di modifica, che controlla solo il percorso. Per ora va bene così; se nelle prossime fasi blocca spesso, l'agente lo segnala e lo si affina (affinato poi, in anticipo sulla Fase 7: vedi lì)
 - [x] Commit e push
 
 ## Fase 1 · Pulizia (nessun cambio di comportamento)
@@ -155,7 +155,15 @@ Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna
 
 ## Fase 7 · Hook di Claude Code
 - [ ] Hook `PreToolUse`: blocca le modifiche alle migrazioni già esistenti in `server/migrations/` (si aggiungono solo file nuovi), accanto a quello dei file segreti creato in Fase 0
-- [ ] Affinare l'hook dei file segreti (`.claude/hooks/protect-secrets.mjs`): controllare i percorsi dei file a cui si accede, non il testo dei comandi (oggi blocca anche i comandi che citano quei nomi solo come testo, per esempio un `grep` di `import.meta.env` o uno script Python che modifica un documento)
+- [x] Affinare l'hook dei file segreti (`.claude/hooks/protect-secrets.mjs`, regole in `protect-secrets-rules.mjs`), anticipato dopo la Fase 3a: si controllano i percorsi dei file a cui si accede, non il testo dei comandi
+  - il comando viene scomposto come fa la shell (virgolette, `$(…)`, backtick, heredoc, redirezioni); contano le parole usate come percorsi, anche con caratteri jolly e graffe
+  - non contano le menzioni nel testo: messaggi di commit, `echo`, campi `-f` di `gh api`, testo cercato da `grep`/`rg`, heredoc passati a `cat`; i `$(…)` al loro interno sì
+  - il codice passato agli interpreti (`python -c`, `node -e`, heredoc a `python` o `node`) conta se nomina un file protetto come percorso: `import.meta.env` e `process.env` no
+  - se il comando non si riesce a scomporre (virgolette o `$(` non chiusi, heredoc senza terminatore, oltre 100.000 caratteri) si blocca
+  - chiuse tre falle: `cat ".e""nv.production"`, `cat .*`, `cat server/.d*`
+  - test in `.claude/hooks/protect-secrets.test.mjs` (tutti i casi della tabella approvata da Niko, comandi non analizzabili, velocità: circa 3 µs per comando); prova a contrario fatta
+  - limite che resta: `grep -r` su tutta la cartella e gli script che leggono i file al loro interno (regola «usa lo strumento di ricerca o `rg`» in `conoscenze-approvate.md`, punto 14)
+  - il controllo dei push su `main` è invariato
 - [ ] Hook `PostToolUse` su file `.ts/.tsx` modificati: `eslint` sul solo file, con l'esito restituito all'agente
 - [ ] Hook di fine lavoro: `npm run typecheck:all` (veloce); i test completi restano alla CI e a `npm run check`
 - [ ] Permessi senza conferma per i comandi sicuri: `npm run lint|typecheck|typecheck:all|test:run|test:all|check`, `npx vitest run`, `git status|diff|log`
