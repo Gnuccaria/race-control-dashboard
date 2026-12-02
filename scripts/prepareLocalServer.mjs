@@ -1,8 +1,9 @@
-// Eseguito da npm prima di `npm run desktop:dev` e di `npm run server:dev`, prepara il server locale:
-// 1. se mancano le dipendenze del server (prima volta, o progetto appena estratto) le installa;
-// 2. applica al database locale le migrazioni non ancora applicate (crea la tabella degli
-//    equipaggi o la aggiorna). Se sono già tutte applicate non fa nulla.
-// Così `desktop:dev` avvia server e app insieme senza passaggi manuali.
+// Prepara il server LOCALE prima di `npm run server:dev` e `npm run seed:local`:
+// 1. se il sito non è mai stato compilato, crea una pagina segnaposto (ensureSiteBuild.mjs): senza, wrangler non parte;
+// 2. se mancano le dipendenze del server (prima volta, o progetto appena estratto) le installa;
+// 3. applica al database D1 locale (server/wrangler.local.jsonc) le migrazioni non ancora applicate.
+//    Se sono già tutte applicate non fa nulla. Non tocca mai il database online: `--local` e la configurazione
+//    locale, il cui database ha un ID finto che su Cloudflare non esiste.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -29,4 +30,13 @@ if (!existsSync(join(serverDirectory, 'node_modules'))) {
   runInServer('Prima installazione delle dipendenze del server…', 'npm', ['install']);
 }
 
-runInServer('Aggiornamento del database locale degli equipaggi…', 'npx', ['wrangler', 'd1', 'migrations', 'apply', 'race-control', '--local']);
+runInServer('Aggiornamento del database locale…', 'npx', [
+  'wrangler',
+  'd1',
+  'migrations',
+  'apply',
+  'race-control',
+  '--local',
+  '--config',
+  'wrangler.local.jsonc',
+]);

@@ -56,18 +56,43 @@ Discord di prova, a cura di Niko (più avanti): un server Discord di prova e un'
 La fase si divide in due parti.
 
 ### Fase 3a · Preparazione senza Discord
-- [ ] Verificare che l'ID del server Discord e quelli dei canali degli equipaggi siano configurabili (variabili o dati) e non scritti nel codice; se non lo sono, dire a Niko cosa va cambiato **prima** di farlo
-- [ ] Dire a Niko quali permessi servono al bot di prova e quali opzioni del Developer Portal (es. Server Members Intent), guardando come il codice legge membri, ruoli e canali
-- [ ] `server/wrangler.local.jsonc` (solo sviluppo): D1 locale, R2 simulato in locale, ID del server Discord di prova (segnaposto finché Niko non lo crea), **senza** il binding Workers AI e **senza** il binding R2 `remote: true` (escluso solo qui; la rimozione da `wrangler.jsonc` è nel backlog)
-- [ ] Script in `scripts/` (`prepareLocalServer.mjs`, `ensureSiteBuild.mjs`, `startOnlineApp.mjs`, oggi non usati): valutare se riusarli, adattandoli, per `server:dev` e `desktop:dev:online`, oppure cancellarli e scriverne di nuovi. Se alla fine della Fase 3 non servono, cancellarli
-- [ ] `server/.dev.vars.example`: `DISCORD_BOT_TOKEN` del bot di prova e ID del server di prova, solo con segnaposto, mai i valori veri
-- [ ] Script `server:dev` (dalla radice): migrazioni locali + `wrangler dev` su `127.0.0.1:8787`
-- [ ] Script `desktop:dev:local` (app sul server locale); l'avvio online resta con un nome esplicito, `desktop:dev:online`; `desktop:dev` da solo non punta più alla produzione
-- [ ] Capability Tauri per `http://127.0.0.1:8787/*` solo nella configurazione di sviluppo, non nell'installer
-- [ ] Script di dati di esempio `server/scripts/seedLocal.ts`: campionato, equipaggi **collegati ai canali e ai ruoli del server di prova** (ID presi dalla configurazione, segnaposto finché non esiste), vetture, tracciati, gare con classifica, qualifiche e cambi pilota, scritti nel D1 locale (`wrangler d1 execute --local`) senza passare dall'accesso Discord; rifiuta di partire su un database non locale
+Analisi fatta il 2/12/2026 e approvata da Niko; il lavoro si divide in due PR (A: server locale, B: app e sito in locale).
+
+Esito dell'analisi:
+- [x] ID del server Discord e dei canali: nel server sono configurabili (`env.DISCORD_*`; canale e ruolo di ogni equipaggio nel database, colonne `discord_channel_id` e `discord_role_id`). **Nell'app no**: `src/config/discordConfig.ts` ha scritti nel codice l'ID del server e dei tre ruoli → si sistema nella PR B
+- [x] Permessi del bot di prova, ricavati dal codice (solo chiamate REST, nessun gateway):
+  - `GET /guilds/{id}/members/{utente}` e `GET /guilds/{id}/roles`: basta che il bot sia nel server
+  - `POST /channels/{id}/messages` nei canali degli equipaggi: **Visualizzare i canali** e **Inviare messaggi** (accesso esplicito se i canali sono privati); perché la menzione notifichi, ruoli degli equipaggi menzionabili oppure **Menzionare @everyone, @here e tutti i ruoli**
+  - Developer Portal: invito con scope `bot` (senza `applications.commands`), **nessun intent privilegiato** (il Server Members Intent non serve: si legge un membro alla volta, non l'elenco), «Public Bot» spento
+  - Accesso al sito in locale: si prova da `site:dev:local` (`localhost:5174`, reindirizzamento già registrato), non da `127.0.0.1:8787`
+- [x] Script in `scripts/`: si riusano adattandoli (`ensureSiteBuild.mjs` così com'è, `prepareLocalServer.mjs` con la configurazione locale, `startOnlineApp.mjs` per `desktop:dev:online`), più un nuovo `startLocalApp.mjs`
+
+#### PR A · Server locale
+- [x] `server/wrangler.local.jsonc` (solo sviluppo): D1 locale con ID finto, R2 simulato in locale, ID del server e dei ruoli come segnaposto, **senza** Workers AI e **senza** il binding R2 `remote: true` (escluso solo qui; la rimozione da `wrangler.jsonc` è nel backlog). Test `server/test/localWranglerConfig.test.ts`: stessi `assets` e `run_worker_first` della produzione, nessun `ai` né `remote`, ID del database diverso da quello vero
+- [x] `scripts/prepareLocalServer.mjs` (con `ensureSiteBuild.mjs`): migrazioni sul D1 locale con `--local --config wrangler.local.jsonc`
+- [x] `server:dev` (dalla radice): migrazioni locali + `wrangler dev` su `127.0.0.1:8787`
+- [x] `seed:local` (`server/scripts/seedLocal.ts`, dati in `seedLocalData.ts`): campionato, 6 equipaggi, 4 vetture, 3 tracciati, 2 gare concluse con classifica, qualifiche, cambi pilota e una penalità, una gara in programma, un ticket aperto; date relative a oggi. Canali e ruoli degli equipaggi da `SEED_CREW_CHANNEL_IDS` e `SEED_CREW_ROLE_IDS` del file delle variabili locali (lette solo quelle due chiavi; se mancano restano vuoti)
+- [x] Controllo di sicurezza (`server/scripts/localDatabaseGuard.ts`) con test: rifiuta `--remote`, `--env`, `--config`, `--preview`, configurazione locale mancante, ID del database diverso da quello finto o uguale a quello vero, binding `remote: true`; wrangler riceve sempre `--local`
+- [x] `server/.dev.vars.example`: token del bot di prova, ID del server e dei ruoli di prova, ID per i dati di esempio, solo segnaposto
+- [x] Verifica: `server:dev` parte, `seed:local` scrive i dati, `seed:local -- --remote` rifiutato (codice d'uscita 1), `/health` e `/public/races` rispondono senza accesso; `npm run check` verde
+- [x] Commit, push e PR
+
+#### PR B · App e sito in locale
+- [ ] `src/config/discordConfig.ts`: ID del server e dei ruoli da `VITE_DISCORD_*`; i valori attuali come predefiniti **solo** per l'installer e `desktop:dev:online`, con un test che li confronta con quelli di oggi
+- [ ] `scripts/startLocalApp.mjs` → `desktop:dev:local`: dal file delle variabili locali legge **solo** le chiavi degli ID, per nome; mai `DISCORD_BOT_TOKEN` né il resto del file nell'ambiente di Vite o Tauri (test); se mancano gli ID di prova si ferma con un messaggio chiaro, senza ripiegare sugli ID veri
+- [ ] `scripts/startOnlineApp.mjs` → `desktop:dev:online`
+- [ ] `desktop:dev` stampa «Usa desktop:dev:local (server locale) o desktop:dev:online (produzione)» ed esce con errore
+- [ ] `src-tauri/tauri.local.conf.json`: capability HTTP per `http://127.0.0.1:8787/*` solo in sviluppo, non nell'installer
+- [ ] `site:dev:local`: il proxy di `site:dev` verso `127.0.0.1:8787`
+- [ ] Commento di `vite.config.ts` aggiornato
+- [ ] Prova reale che in `desktop:dev:local` `VITE_CREW_API_URL` vale `http://127.0.0.1:8787` e non l'indirizzo di produzione
+- [ ] In sviluppo l'app mostra in modo visibile a quale server è collegata (es. scritta «SERVER LOCALE» e indirizzo in console all'avvio)
+- [ ] Verifica: `npm run check` verde
+- [ ] Commit, push e PR
+
+#### Dopo le due PR
 - [ ] Sezione «Ambiente locale» in `CLAUDE.md` (Fase 4) con avvio, dati di esempio e note per il PC Windows di Niko (punto 23)
-- [ ] Verifica: il server locale parte con il D1 locale e i dati di esempio (le pagine pubbliche del sito rispondono senza accesso); `npm run check` verde
-- [ ] Commit e push
+- [ ] Se alla fine della Fase 3 uno degli script in `scripts/` non serve più, cancellarlo
 
 ### Fase 3b · Prova completa con il server e il bot di prova
 Parte quando Niko dice che server Discord e bot di prova sono pronti.

@@ -1,0 +1,55 @@
+{
+	// Configurazione SOLO per lo sviluppo in locale (`npm run server:dev` dalla cartella principale).
+	// Differenze da wrangler.jsonc, controllate da server/test/localWranglerConfig.test.ts:
+	// - database D1 locale con un ID finto: anche un `--remote` dato per sbaglio con questo file non trova
+	//   nessun database su Cloudflare;
+	// - bucket R2 dei video simulato in locale da wrangler, senza il binding `remote: true`;
+	// - niente Workers AI: le traduzioni delle penalità restano vuote, come previsto dal codice;
+	// - ID del server Discord e dei ruoli: segnaposto, sostituiti da quelli del server di prova scritti in
+	//   server/.dev.vars (vedi server/.dev.vars.example), insieme al token del bot di prova.
+	// "assets" deve restare identico a quello di wrangler.jsonc (lo controlla il test).
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "race-control-api-local",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-10-01",
+	"assets": {
+		"directory": "../site/dist",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/public/*",
+			"/crews*",
+			"/races*",
+			"/tracks*",
+			"/cars*",
+			"/championships*",
+			"/disconnection-tickets*",
+			"/protests*",
+			"/health"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "CREWS_DB",
+			"database_name": "race-control",
+			// ID finto, solo locale: non corrisponde a nessun database su Cloudflare.
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "PROTEST_VIDEOS",
+			"bucket_name": "race-control-protest-videos-local"
+		}
+	],
+	"vars": {
+		// Applicazioni Discord vere (le stesse dell'app e del sito): l'accesso in locale usa i reindirizzamenti già registrati.
+		"DISCORD_APPLICATION_ID": "1570595596836937748",
+		"DISCORD_SITE_APPLICATION_ID": "1575983133726089216",
+		// Segnaposto: i valori del server Discord di prova vanno in server/.dev.vars.
+		"DISCORD_GUILD_ID": "server-di-prova-da-configurare",
+		"DISCORD_ORGANIZATION_ROLE_ID": "ruolo-di-prova-da-configurare",
+		"DISCORD_REQUIRED_ROLE_ID": "ruolo-di-prova-da-configurare",
+		"DISCORD_STEWARDS_ROLE_ID": "ruolo-di-prova-da-configurare"
+	}
+}
