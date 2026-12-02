@@ -10,18 +10,21 @@ Regola del piano: ogni fase si chiude con i controlli verdi (dalla Fase 2 basta 
 - Dalla Fase 9: un branch per funzionalità, creato da `main` aggiornato.
 
 ## Fase 0 · Protezioni minime
-- [ ] `.gitignore`: aggiungere `.dev.vars` (vale anche per `server/.dev.vars`)
-- [ ] `.claude/settings.json`, permessi:
-  - [ ] vietate lettura e modifica di `.env.production`, `.dev.vars` (radice e `server/`) e `*.key`
-  - [ ] vietati push su `main` e push forzati
-  - [ ] push sul branch `claude/*` consentito senza conferma
-  - [ ] conferma sempre richiesta per `git tag` e push di tag, `npm run deploy`, `wrangler deploy`, `wrangler d1 … --remote` (e `npm run db:migrate:remote`), `wrangler secret …`
-- [ ] Verifiche, con l'esito mostrato a Niko:
-  - [ ] lettura di `.env.production`, `.dev.vars` e `*.key` rifiutata con lo strumento di lettura dei file
-  - [ ] lettura degli stessi file rifiutata da terminale (`cat` o simili); se il terminale non viene bloccato, anticipare qui l'hook `PreToolUse` che blocca lettura e modifica di quei file
-  - [ ] le regole su git distinguono davvero `main` dal branch `claude/*`; se no, dirlo prima di procedere
-  - [ ] lint, typecheck e test come oggi (radice e `server`)
-- [ ] Commit e push
+- [x] `.gitignore`: aggiunti `.dev.vars` e `.dev.vars.*` (tranne `.dev.vars.example`), validi anche per `server/.dev.vars`
+- [x] `.claude/settings.json`, permessi:
+  - [x] vietate lettura e modifica di `.env.production`, `.dev.vars` (radice e `server/`) e `*.key`
+  - [x] vietati i push espliciti su `main` (`… main`, `…:main`, `refs/heads/main`) e i push forzati (`--force`, `-f`, `+refspec`, `--mirror`)
+  - [x] push sul branch `claude/*` consentito senza conferma (`git push origin claude/…`, `git push -u origin claude/…`)
+  - [x] conferma richiesta per `git tag` e push di tag, `npm run deploy`, `wrangler deploy`, `wrangler d1 … --remote` (e `npm run db:migrate:remote`), `wrangler secret …`
+- [x] Hook `PreToolUse` anticipato qui (`.claude/hooks/protect-secrets.mjs`): da terminale le regole non fermavano i nomi con caratteri jolly (`cat .env.prod*`); l'hook blocca lettura e modifica di `.env*`, `.dev.vars*` e `*.key` (tranne gli `.example`) anche così, con qualunque strumento
+- [x] Verifiche (esito nel messaggio di chiusura della fase):
+  - [x] strumento di lettura dei file: rifiutato su tutti e tre i file
+  - [x] terminale: rifiutati `cat`, `head`, `grep` e `rm` con il nome intero; con i caratteri jolly rifiutati solo dopo l'hook
+  - [x] git (con `--dry-run`): rifiutati `origin main`, `HEAD:main`, `--force`, `+refspec`; consentito il push sul branch `claude/*`
+  - [x] lint, typecheck e test come oggi (radice e `server`)
+- [ ] **Decisione aperta**: un `git push` senza branch indicato non è riconosciuto dalle regole (dipende dal branch corrente e dal suo upstream); proposta nel messaggio di chiusura della fase
+- [ ] **Limite noto dell'hook**: blocca anche i comandi che nominano quei file solo come testo (es. un commit o uno script che li cita); per i documenti si usa lo strumento di modifica, che controlla solo il percorso
+- [x] Commit e push
 
 ## Fase 1 · Pulizia (nessun cambio di comportamento)
 - [ ] Mostrare a Niko, **prima di cancellare**:
@@ -104,7 +107,7 @@ Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna
 - [ ] Commit e push
 
 ## Fase 7 · Hook di Claude Code
-- [ ] Hook `PreToolUse`: blocca le modifiche alle migrazioni già esistenti in `server/migrations/` (si aggiungono solo file nuovi); per `.env*`, `.dev.vars` e `*.key` l'hook c'è già se è servito in Fase 0
+- [ ] Hook `PreToolUse`: blocca le modifiche alle migrazioni già esistenti in `server/migrations/` (si aggiungono solo file nuovi), accanto a quello dei file segreti creato in Fase 0
 - [ ] Hook `PostToolUse` su file `.ts/.tsx` modificati: `eslint` sul solo file, con l'esito restituito all'agente
 - [ ] Hook di fine lavoro: `npm run typecheck:all` (veloce); i test completi restano alla CI e a `npm run check`
 - [ ] Permessi senza conferma per i comandi sicuri: `npm run lint|typecheck|typecheck:all|test:run|test:all|check`, `npx vitest run`, `git status|diff|log`

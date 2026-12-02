@@ -17,6 +17,10 @@ server/.wrangler
 .env
 .env.*
 !.env.example
+# Variabili locali di wrangler (token del bot di prova): vale anche per server/.dev.vars
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 
 # Chiavi di firma degli aggiornamenti: mai nel repository (la privata va solo nei segreti di GitHub)
 *.key
