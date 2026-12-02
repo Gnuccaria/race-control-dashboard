@@ -40,13 +40,13 @@ Niko usa Claude Code solo dal browser (sessioni cloud), mai in locale: hook e im
 - [x] Commit e push
 
 ## Fase 2 · Comandi unici
-- [ ] `package.json` (radice):
-  - [ ] `test:all` = test di app e sito (`vitest run`) + test del server (`npm run test:run --prefix server`)
-  - [ ] `typecheck:all` = `tsc -b --noEmit` + `npm run typecheck --prefix server`
-  - [ ] `check` = `lint` + `typecheck:all` + `test:all`, con output conciso (reporter `dot` di Vitest)
-- [ ] Test di `shared/`: oggi girano due volte (configurazione della radice e `server/vitest.config.ts`). **Prima** spiegare a Niko perché (app e server sono ambienti diversi? jsdom contro Node, alias, `node:sqlite`) e **non cambiarlo senza il suo ok**
-- [ ] Verifica: `npm run check` verde, in pochi minuti, con errori leggibili
-- [ ] Commit e push
+- [x] `package.json` (radice):
+  - [x] `test:all` = test di app e sito (`vitest run`) + test del server (`npm run test:run --prefix server`), entrambi con il reporter `dot` di Vitest (un punto per test; per i test falliti nome e differenze complete) e `--silent=passed-only` (i messaggi in console si vedono solo per i test falliti)
+  - [x] `typecheck:all` = `tsc -b --noEmit` + `npm run typecheck --prefix server`
+  - [x] `check` = `lint` + `typecheck:all` + `test:all`, in sequenza: si ferma al primo controllo che fallisce, così l'errore resta in fondo all'output
+- [x] Test di `shared/`: giravano due volte, in jsdom con `src/test/setup.ts` (radice) e in Node (`server/vitest.config.ts`). Il doppione non controllava niente in più: non usano DOM, alias né `node:sqlite`, e il motore (Node, con lo stesso `Intl`) è lo stesso. Decisione di Niko (opzione B): girano **solo nel server**; `shared/**` è nell'`exclude` di `vite.config.ts`. `npm run test:run` dalla radice non li comprende più: per tutto si usa `npm run test:all`
+- [x] Verifica: `npm run check` verde in circa un minuto; con un errore voluto (in un test e nei tipi) l'output indica file, riga e differenza
+- [x] Commit e push
 
 ## Fase 3 · Avvio in locale con D1 locale e Discord di prova (opzione A)
 Oggi `npm run desktop:dev` usa `.env.production`, cioè server e database **online**.
