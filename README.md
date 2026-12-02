@@ -154,11 +154,17 @@ App desktop, dalla cartella principale (l'indirizzo del server va in `.env.produ
 npm install
 ```
 ```bash
-npm run desktop:dev
+npm run desktop:dev:online
 ```
 ```bash
 npm run desktop:build
 ```
+
+In sviluppo l'app si avvia in due modi (`npm run desktop:dev` da solo ricorda quali sono ed esce):
+- `npm run desktop:dev:online`: server e dati **veri** su Cloudflare; in alto compare l'etichetta rossa «PRODUZIONE · dati reali»;
+- `npm run desktop:dev:local`: server locale (`npm run server:dev` in un altro terminale, dati di esempio con `npm run seed:local`) e server Discord **di prova**; in alto compare «SERVER LOCALE». Gli ID del server Discord e dei ruoli di prova vanno in `server/.dev.vars` (vedi `server/.dev.vars.example`): se mancano, l'avvio si ferma. Dal file si leggono solo quegli ID, mai il token del bot.
+
+Il sito in sviluppo: `npm run site:dev` (gare vere) oppure `npm run site:dev:local` (server locale su `http://127.0.0.1:8787`, oppure l'indirizzo in `LOCAL_SERVER_URL`).
 
 Discord: servono due applicazioni nel Developer Portal (https://discord.com/developers/applications), entrambe con **Public Client** attivo (nessun client secret):
 - quella dell'**app desktop**, con il reindirizzamento `http://127.0.0.1:47823/discord/callback` (ID in `src/config/discordConfig.ts` e `DISCORD_APPLICATION_ID` di `server/wrangler.jsonc`);
@@ -184,7 +190,7 @@ npm run typecheck && npx vitest run
 
 ### Rilasciare una nuova versione dell'app (Windows, con aggiornamento automatico)
 
-Mentre sviluppi basta `npm run desktop:dev`: le modifiche all'interfaccia compaiono subito nell'app aperta, senza ricompilare. Per distribuire non serve compilare sul proprio PC: lo fa GitHub.
+Mentre sviluppi basta `npm run desktop:dev:local` (o `desktop:dev:online`): le modifiche all'interfaccia compaiono subito nell'app aperta, senza ricompilare. Per distribuire non serve compilare sul proprio PC: lo fa GitHub.
 
 All'avvio l'app installata controlla se su GitHub c'è una versione più recente. Se c'è, la scarica e la installa senza chiedere, mostrando una barra con la percentuale, poi si riavvia aggiornata. Senza rete, o se qualcosa va storto, si apre normalmente. Gli aggiornamenti sono firmati: l'app installa solo quelli firmati con la chiave del progetto.
 

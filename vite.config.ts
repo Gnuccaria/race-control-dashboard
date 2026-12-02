@@ -3,30 +3,45 @@ import babel from '@rolldown/plugin-babel';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
+import {
+  assertInstallerServerUrl,
+  findMissingLocalDiscordIdKeys,
+  missingLocalDiscordIdsMessage,
+} from './src/config/appServerMode.ts';
 
 /** Impostato dalla CLI di Tauri solo per lo sviluppo su dispositivi esterni. */
 const tauriDevHost = process.env.TAURI_DEV_HOST;
 const isTauriDebugBuild = Boolean(process.env.TAURI_ENV_DEBUG);
 
 /**
- * Indirizzo del server su Cloudflare, da .env.production: lo usano sia l'installer sia `npm run desktop:dev` e
- * `npm run dev`, perché i dati sono solo quelli online. Nei test non serve (le chiamate sono simulate).
+ * Indirizzo del server a cui si collega l'app:
+ * - se VITE_CREW_API_URL è già nell'ambiente, quello: lo impostano gli script di avvio, cioè
+ *   `npm run desktop:dev:local` (server locale, http://127.0.0.1:8787) e `npm run desktop:dev:online`;
+ * - altrimenti quello su Cloudflare, da .env.production: installer (`npm run build`) e `npm run dev`.
+ * Nei test non serve (le chiamate sono simulate).
  */
-function readOnlineServerUrl(mode: string): string | undefined {
-  const onlineServerUrl = loadEnv('production', fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_CREW_API_URL;
-  if (!onlineServerUrl && mode !== 'test') {
+function resolveServerUrl(mode: string): string | undefined {
+  const serverUrl =
+    process.env.VITE_CREW_API_URL?.trim() ||
+    loadEnv('production', fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_CREW_API_URL;
+  if (!serverUrl && mode !== 'test') {
     throw new Error(
       "Manca l'indirizzo del server online: crea nella cartella principale il file .env.production con la riga\n" +
         'VITE_CREW_API_URL=https://race-control-api.<tuo-sottodominio>.workers.dev',
     );
   }
-  return onlineServerUrl;
+  return serverUrl;
 }
 
-export default defineConfig(({ mode }) => {
-  const onlineServerUrl = readOnlineServerUrl(mode);
+export default defineConfig(({ command, mode }) => {
+  const serverUrl = resolveServerUrl(mode);
+  // Installer: mai verso un server su questo computer.
+  if (command === 'build') assertInstallerServerUrl(serverUrl);
+  // Server locale: senza gli ID del server Discord di prova ci si ferma qui, prima che l'app parta.
+  const missingDiscordIdKeys = findMissingLocalDiscordIdKeys(process.env);
+  if (missingDiscordIdKeys.length > 0) throw new Error(missingLocalDiscordIdsMessage(missingDiscordIdKeys));
   return {
-    define: onlineServerUrl ? { 'import.meta.env.VITE_CREW_API_URL': JSON.stringify(onlineServerUrl) } : {},
+    define: serverUrl ? { 'import.meta.env.VITE_CREW_API_URL': JSON.stringify(serverUrl) } : {},
     // Vite 8 + @vitejs/plugin-react v6 (Oxc). Il React Compiler gira tramite
     // @rolldown/plugin-babel e applica in automatico la memoizzazione.
     plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
