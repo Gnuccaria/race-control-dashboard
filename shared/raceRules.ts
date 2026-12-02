@@ -7,6 +7,8 @@ import type { CrewChampionship } from './crewRules';
 import { isRaceTime, raceInstants } from './raceSchedule';
 import type { RaceWeather } from './weatherRules';
 import { type DriverSwapEntry, readDriverSwaps, type SavedDriverSwap } from './driverSwapRules';
+import { type PublicQualifyingResult, type QualifyingEntry, readQualifying, type SavedQualifyingEntry } from './qualifyingRules';
+import { fieldsOf, isPositiveInteger, normalizeSpaces } from './valueRules';
 
 /** Righe dell'ordine di arrivo. */
 export const RACE_RESULT_POSITIONS = 14;
@@ -20,11 +22,10 @@ const RACE_LAPS_MAX_DIGITS = String(RACE_LAPS_MAX).length;
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const NON_DIGIT_PATTERN = /\D/g;
 /**
- * Nomi di piste, configurazioni e continenti: lettere, cifre, spazi e la punteggiatura dei nomi reali
+ * Nomi di piste e configurazioni: lettere, cifre, spazi e la punteggiatura dei nomi reali
  * ("Spa-Francorchamps", "Circuit de l'Eau Rouge", "Yamagiwa + Miyabi", "Europe - Middle East").
  */
 const TRACK_NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} .'’&()/+-]*$/u;
-export const TRACK_CONTINENT_MAX_LENGTH = 48;
 export const TRACK_LENGTH_MAX_METERS = 99999;
 
 export interface RaceResultEntry {
@@ -65,6 +66,8 @@ export interface PublicRaceResult {
 /** Gara come la vede il sito pubblico: dati della gara e classifica completa. */
 export interface PublicRace extends RaceSummary {
   readonly results: readonly PublicRaceResult[];
+  /** Qualifiche (scheda Qualifiche del sito); assenti nelle risposte dei server non aggiornati. */
+  readonly qualifying?: readonly PublicQualifyingResult[];
   /** Pattern meteo (scheda Meteo del sito), con il numero di stint della gara. */
   readonly weather: RaceWeather;
 }
@@ -80,7 +83,7 @@ const RACE_NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} .,:;'’&()/+#!?°–-]*$/u;
 export function normalizeRaceName(rawName: unknown): string | null | undefined {
   if (rawName === undefined || rawName === null) return null;
   if (typeof rawName !== 'string') return undefined;
-  const name = rawName.normalize('NFC').trim().replace(/\s+/g, ' ');
+  const name = normalizeSpaces(rawName);
   if (name === '') return null;
   return [...name].length <= RACE_NAME_MAX_LENGTH && RACE_NAME_PATTERN.test(name) ? name : undefined;
 }
@@ -135,6 +138,8 @@ export interface RaceDraft {
   readonly results: readonly RaceResultEntry[];
   /** Righe dei cambi pilota (solo quelle compilate): vettura, Pit In, Pit Out, annullata e note. */
   readonly driverSwaps: readonly DriverSwapEntry[];
+  /** Qualifiche (scheda Qualifiche): miglior giro in Q1 e in Q2, facoltativi (shared/qualifyingRules.ts). */
+  readonly qualifying: readonly QualifyingEntry[];
 }
 
 /** Riga dell'elenco gare. */
@@ -161,23 +166,28 @@ export interface RaceSummary {
 /** Gara completa, con l'ordine di arrivo. */
 export interface SavedRace extends RaceSummary {
   readonly results: readonly SavedRaceResult[];
+  /** Qualifiche salvate, con la vettura di ogni riga; assenti nelle gare lette da un server non aggiornato. */
+  readonly qualifying?: readonly SavedQualifyingEntry[];
   /** Con la penalità di ogni riga, calcolata dal server. */
   readonly driverSwaps: readonly SavedDriverSwap[];
 }
 
 export interface Track {
   readonly id: number;
+  /** Nome del tracciato in inglese, come nell'elenco del wiki di Gran Turismo ("Autodromo Nazionale Monza"). */
   readonly name: string;
   /** Configurazione del tracciato ("Full Course", "No Chicane"); null = non indicata. */
   readonly configuration: string | null;
-  readonly continent: string | null;
+  /** Nazione (codice ISO a due lettere, es. "IT"); null = non indicata. */
+  readonly country: string | null;
   readonly lengthMeters: number | null;
   /** Percorribile anche in senso inverso; null = non indicato. */
   readonly hasReverseLayout: boolean | null;
+  /** Mappa di gt-engine.com (nome del file), per il briefing; null = nessuna. Vedi shared/trackRules.ts. */
+  readonly mapFile: string | null;
+  /** Mappa del senso inverso, se gt-engine.com ne ha una. */
+  readonly reverseMapFile: string | null;
 }
-
-/** Dati di una pista da salvare (senza id). */
-export type TrackDraft = Omit<Track, 'id'>;
 
 /** Separatore tra tracciato e configurazione ("Monza - Full Course"), uguale nel server e nell'app. */
 export const TRACK_CONFIGURATION_SEPARATOR = ' - ';
@@ -189,60 +199,6 @@ export const formatTrackName = (track: Pick<Track, 'name' | 'configuration'>): s
 /** Chiave unica di una pista: nome + configurazione, senza badare alle maiuscole (colonna name_key). */
 export const toTrackKey = (track: Pick<Track, 'name' | 'configuration'>): string =>
   `${toTrackNameKey(track.name)}|${(track.configuration ?? '').toLowerCase()}`;
-
-export interface TrackDraftIssues {
-  readonly name?: 'invalid';
-  readonly configuration?: 'invalid';
-  readonly continent?: 'invalid';
-  readonly lengthMeters?: 'invalid';
-  readonly hasReverseLayout?: 'invalid';
-}
-
-export type TrackDraftValidation =
-  | { readonly isValid: true; readonly track: TrackDraft }
-  | { readonly isValid: false; readonly issues: TrackDraftIssues };
-
-/** Testo facoltativo: vuoto → null, altrimenti normalizzato e controllato come i nomi. */
-function readOptionalTrackText(rawValue: unknown, maxLength: number): string | null | undefined {
-  if (rawValue === undefined || rawValue === null || (typeof rawValue === 'string' && rawValue.trim() === '')) return null;
-  if (typeof rawValue !== 'string') return undefined;
-  const text = rawValue.normalize('NFC').trim().replace(/\s+/g, ' ');
-  return [...text].length <= maxLength && TRACK_NAME_PATTERN.test(text) ? text : undefined;
-}
-
-/** Convalida una pista con tutti i suoi dati (solo il nome è obbligatorio). */
-export function validateTrackDraft(input: unknown): TrackDraftValidation {
-  const candidate = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
-  const name = normalizeTrackName(candidate.name);
-  const configuration = readOptionalTrackText(candidate.configuration, TRACK_NAME_MAX_LENGTH);
-  const continent = readOptionalTrackText(candidate.continent, TRACK_CONTINENT_MAX_LENGTH);
-  const { lengthMeters, hasReverseLayout } = candidate;
-  const isLengthValid =
-    lengthMeters === undefined ||
-    lengthMeters === null ||
-    (typeof lengthMeters === 'number' && Number.isInteger(lengthMeters) && lengthMeters > 0 && lengthMeters <= TRACK_LENGTH_MAX_METERS);
-  const isReverseValid = hasReverseLayout === undefined || hasReverseLayout === null || typeof hasReverseLayout === 'boolean';
-
-  const issues: { -readonly [Field in keyof TrackDraftIssues]: TrackDraftIssues[Field] } = {};
-  if (name === null) issues.name = 'invalid';
-  if (configuration === undefined) issues.configuration = 'invalid';
-  if (continent === undefined) issues.continent = 'invalid';
-  if (!isLengthValid) issues.lengthMeters = 'invalid';
-  if (!isReverseValid) issues.hasReverseLayout = 'invalid';
-  if (name === null || configuration === undefined || continent === undefined || Object.keys(issues).length > 0) {
-    return { isValid: false, issues };
-  }
-  return {
-    isValid: true,
-    track: {
-      name,
-      configuration,
-      continent,
-      lengthMeters: (lengthMeters as number | null | undefined) ?? null,
-      hasReverseLayout: (hasReverseLayout as boolean | null | undefined) ?? null,
-    },
-  };
-}
 
 /** Tiene solo le cifre e al massimo due: nel campo Round non si può scrivere altro. */
 export function sanitizeRoundInput(rawValue: string): string {
@@ -333,9 +289,6 @@ export function findRepeatedCrewPositions(results: readonly Pick<RaceResultEntry
   return repeatedPositions;
 }
 
-const isPositiveInteger = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value > 0;
-
 export interface RaceDraftIssues {
   readonly name?: 'invalid';
   readonly championship?: 'required';
@@ -352,6 +305,8 @@ export interface RaceDraftIssues {
   /** before-start = la fine non è dopo l'inizio. */
   readonly endTime?: 'invalid' | 'before-start';
   readonly results?: 'invalid' | 'repeated-crew';
+  /** Qualifiche: invalid = struttura o tempi non validi; repeated-crew = equipaggio in due posizioni. */
+  readonly qualifying?: 'invalid' | 'repeated-crew';
   readonly driverSwaps?: 'invalid';
 }
 
@@ -383,7 +338,7 @@ function readResults(rawResults: unknown): RaceResultEntry[] | null {
 
 /** Convalida dati di origine sconosciuta e li restituisce in forma canonica. */
 export function validateRaceDraft(input: unknown, championships: readonly Pick<Championship, 'name' | 'durations'>[]): RaceDraftValidation {
-  const candidate = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  const candidate = fieldsOf(input);
 
   // Il campionato deve esistere; si salva con il nome com'è scritto nel campionato.
   const championship = typeof candidate.championship === 'string' ? (findChampionship(championships, candidate.championship)?.name ?? null) : null;
@@ -435,6 +390,9 @@ export function validateRaceDraft(input: unknown, championships: readonly Pick<C
   if (!results) issues.results = 'invalid';
   else if (findRepeatedCrewPositions(results).size > 0) issues.results = 'repeated-crew';
   if (!driverSwaps) issues.driverSwaps = 'invalid';
+  const qualifying = readQualifying(candidate.qualifying);
+  if (!qualifying) issues.qualifying = 'invalid';
+  else if (findRepeatedCrewPositions(qualifying).size > 0) issues.qualifying = 'repeated-crew';
 
   if (!isTotalLapsMissing && totalLaps === null) issues.totalLaps = 'invalid';
   else if (totalLaps !== null && results?.some((result) => result.laps > totalLaps)) issues.totalLaps = 'exceeded';
@@ -447,6 +405,7 @@ export function validateRaceDraft(input: unknown, championships: readonly Pick<C
     !endTime ||
     !results ||
     !driverSwaps ||
+    !qualifying ||
     name === undefined ||
     Object.keys(issues).length > 0
   ) {
@@ -454,14 +413,14 @@ export function validateRaceDraft(input: unknown, championships: readonly Pick<C
   }
   return {
     isValid: true,
-    race: { name, championship, duration, totalLaps, round, trackId, isTrackReversed, raceDate, startTime, endDate, endTime, results, driverSwaps },
+    race: { name, championship, duration, totalLaps, round, trackId, isTrackReversed, raceDate, startTime, endDate, endTime, results, driverSwaps, qualifying },
   };
 }
 
 /** Nome di pista in forma canonica (spazi normalizzati) o null se non valido. */
 export function normalizeTrackName(rawName: unknown): string | null {
   if (typeof rawName !== 'string') return null;
-  const name = rawName.normalize('NFC').trim().replace(/\s+/g, ' ');
+  const name = normalizeSpaces(rawName);
   return name.length > 0 && [...name].length <= TRACK_NAME_MAX_LENGTH && TRACK_NAME_PATTERN.test(name) ? name : null;
 }
 

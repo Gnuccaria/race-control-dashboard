@@ -1,0 +1,147 @@
+# Piano: adozione del workflow agentico
+
+Riferimento: `docs/workflow-agentico.md`. Branch di lavoro: `claude/ecstatic-albattani-s3jokp`. Lavori non pianificati: `docs/plans/backlog.md`.
+Regola del piano: ogni fase si chiude con i controlli verdi (dalla Fase 2 basta `npm run check`) e un commit; dopo ogni fase app, sito e server funzionano come prima.
+Niko usa Claude Code solo dal browser (sessioni cloud), mai in locale: hook e impostazioni di `.claude/` devono funzionare nel container cloud (Linux). L'app e il sito in locale li avvia Niko sul suo PC.
+
+## Come lavoriamo con git
+- L'agente lavora solo sul suo branch `claude/*` e può farci push senza chiedere: l'ambiente cloud è temporaneo e il lavoro non deve andare perso.
+- `main` non si tocca mai: si aggiorna solo con una Pull Request, e anche Niko unisce solo tramite PR. Push su `main` e push forzati sono **vietati** nei permessi, non solo da confermare. I tag chiedono sempre conferma.
+- Protezione su GitHub (attivata da Niko, verificata dall'agente con l'API): ruleset «Protezione main» sul branch predefinito, attivo, senza eccezioni; vieta cancellazione e push forzati e richiede una Pull Request (0 approvazioni).
+- Se le regole di permesso non riescono a distinguere i branch, l'agente lo dice prima di procedere e si decide insieme.
+- Dalla Fase 9: un branch per funzionalità, creato da `main` aggiornato.
+
+## Fase 0 · Protezioni minime
+- [x] `.gitignore`: aggiunti `.dev.vars` e `.dev.vars.*` (tranne `.dev.vars.example`), validi anche per `server/.dev.vars`
+- [x] `.claude/settings.json`, permessi:
+  - [x] vietate lettura e modifica di `.env.production`, `.dev.vars` (radice e `server/`) e `*.key`
+  - [x] vietati i push espliciti su `main` (`… main`, `…:main`, `refs/heads/main`) e i push forzati (`--force`, `-f`, `+refspec`, `--mirror`)
+  - [x] push sul branch `claude/*` consentito senza conferma (`git push origin claude/…`, `git push -u origin claude/…`)
+  - [x] conferma richiesta per `git tag` e push di tag, `npm run deploy`, `wrangler deploy`, `wrangler d1 … --remote` (e `npm run db:migrate:remote`), `wrangler secret …`
+- [x] Hook `PreToolUse` anticipato qui (`.claude/hooks/protect-secrets.mjs`): da terminale le regole non fermavano i nomi con caratteri jolly (`cat .env.prod*`); l'hook blocca lettura e modifica di `.env*`, `.dev.vars*` e `*.key` (tranne gli `.example`) anche così, con qualunque strumento
+- [x] Verifiche (esito nel messaggio di chiusura della fase):
+  - [x] strumento di lettura dei file: rifiutato su tutti e tre i file
+  - [x] terminale: rifiutati `cat`, `head`, `grep` e `rm` con il nome intero; con i caratteri jolly rifiutati solo dopo l'hook
+  - [x] git (con `--dry-run`): rifiutati `origin main`, `HEAD:main`, `--force`, `+refspec`; consentito il push sul branch `claude/*`
+  - [x] lint, typecheck e test come oggi (radice e `server`)
+- [x] Protezione di `main` su GitHub (ruleset «Protezione main»): attivata da Niko, verificata con l'API
+- [x] Hook `PreToolUse` sui push (`.claude/hooks/protect-main-branch.mjs`), secondo livello dopo GitHub: calcola il branch di destinazione dal comando, oppure dal branch corrente e dal suo upstream, e blocca se è `main` (anche `HEAD`, `x:main`, `--delete main`, `--all`, `--mirror`, `cd …` e `git -C …`)
+- [x] Verifiche del controllo dei push (con `--dry-run`, su un repository finto nella cartella temporanea, per non toccare `main`):
+  - [x] `git push` senza branch stando su `main`: bloccato
+  - [x] `git push origin HEAD` da `main`: bloccato
+  - [x] push dal branch `claude/*` (senza branch e con `origin claude/…`): consentito
+- [x] **Limite noto dell'hook dei file segreti**: blocca anche i comandi che nominano quei file solo come testo (es. un commit o uno script che li cita); per i documenti si usa lo strumento di modifica, che controlla solo il percorso. Per ora va bene così; se nelle prossime fasi blocca spesso, l'agente lo segnala e lo si affina
+- [x] Commit e push
+
+## Fase 1 · Pulizia (nessun cambio di comportamento)
+- [ ] Mostrare a Niko, **prima di cancellare**:
+  - [ ] il contenuto della cartella locale `cap/` (attesi solo `node_modules` della prova CAP, ignorati da git)
+  - [ ] la prova che `scripts/prepareLocalServer.mjs`, `scripts/ensureSiteBuild.mjs` e `scripts/startOnlineApp.mjs` sono orfani (nessun riferimento in `package.json`, `server/package.json`, `src-tauri/tauri.conf.json`, workflow e codice)
+- [ ] Dopo l'ok: cancellare `cap/` e gli script orfani, togliere `cap/gen` da `eslint.config.js` e `.gitignore`
+- [ ] I branch remoti `claude/demo-ruoli-locale` e `claude/poc-cap-odata` li cancella Niko a mano
+- [ ] Verifica: lint, typecheck e test come oggi
+- [ ] Commit e push
+
+## Fase 2 · Comandi unici
+- [ ] `package.json` (radice):
+  - [ ] `test:all` = test di app e sito (`vitest run`) + test del server (`npm run test:run --prefix server`)
+  - [ ] `typecheck:all` = `tsc -b --noEmit` + `npm run typecheck --prefix server`
+  - [ ] `check` = `lint` + `typecheck:all` + `test:all`, con output conciso (reporter `dot` di Vitest)
+- [ ] Test di `shared/`: oggi girano due volte (configurazione della radice e `server/vitest.config.ts`). **Prima** spiegare a Niko perché (app e server sono ambienti diversi? jsdom contro Node, alias, `node:sqlite`) e **non cambiarlo senza il suo ok**
+- [ ] Verifica: `npm run check` verde, in pochi minuti, con errori leggibili
+- [ ] Commit e push
+
+## Fase 3 · Avvio in locale con D1 locale e Discord di prova (opzione A)
+Oggi `npm run desktop:dev` usa `.env.production`, cioè server e database **online**.
+
+Discord di prova, a cura di Niko (più avanti): un server Discord di prova e un'applicazione bot di prova, invitata solo lì. Il token del bot di prova lo mette Niko in `server/.dev.vars`: l'agente non lo legge mai e non lo chiede.
+
+La fase si divide in due parti.
+
+### Fase 3a · Preparazione senza Discord
+- [ ] Verificare che l'ID del server Discord e quelli dei canali degli equipaggi siano configurabili (variabili o dati) e non scritti nel codice; se non lo sono, dire a Niko cosa va cambiato **prima** di farlo
+- [ ] Dire a Niko quali permessi servono al bot di prova e quali opzioni del Developer Portal (es. Server Members Intent), guardando come il codice legge membri, ruoli e canali
+- [ ] `server/wrangler.local.jsonc` (solo sviluppo): D1 locale, R2 simulato in locale, ID del server Discord di prova (segnaposto finché Niko non lo crea), **senza** il binding Workers AI e **senza** il binding R2 `remote: true` (escluso solo qui; la rimozione da `wrangler.jsonc` è nel backlog)
+- [ ] `server/.dev.vars.example`: `DISCORD_BOT_TOKEN` del bot di prova e ID del server di prova, solo con segnaposto, mai i valori veri
+- [ ] Script `server:dev` (dalla radice): migrazioni locali + `wrangler dev` su `127.0.0.1:8787`
+- [ ] Script `desktop:dev:local` (app sul server locale); l'avvio online resta con un nome esplicito, `desktop:dev:online`; `desktop:dev` da solo non punta più alla produzione
+- [ ] Capability Tauri per `http://127.0.0.1:8787/*` solo nella configurazione di sviluppo, non nell'installer
+- [ ] Script di dati di esempio `server/scripts/seedLocal.ts`: campionato, equipaggi **collegati ai canali e ai ruoli del server di prova** (ID presi dalla configurazione, segnaposto finché non esiste), vetture, tracciati, gare con classifica, qualifiche e cambi pilota, scritti nel D1 locale (`wrangler d1 execute --local`) senza passare dall'accesso Discord; rifiuta di partire su un database non locale
+- [ ] Sezione «Ambiente locale» in `CLAUDE.md` (Fase 4) con avvio, dati di esempio e note per il PC Windows di Niko (punto 23)
+- [ ] Verifica: il server locale parte con il D1 locale e i dati di esempio (le pagine pubbliche del sito rispondono senza accesso); `npm run check` verde
+- [ ] Commit e push
+
+### Fase 3b · Prova completa con il server e il bot di prova
+Parte quando Niko dice che server Discord e bot di prova sono pronti.
+- [ ] Niko inserisce in `server/.dev.vars` il token del bot di prova e l'ID del server di prova
+- [ ] Dati di esempio collegati ai canali e ai ruoli veri del server di prova
+- [ ] Verifica (Niko, sul suo PC): accesso all'app e al sito con un account del server di prova, ruoli riconosciuti, ticket con il messaggio del bot nel canale di prova dell'equipaggio
+- [ ] Commit e push
+
+### Servizi in sviluppo locale con l'opzione A
+
+| Servizio | In sviluppo locale |
+| --- | --- |
+| Accesso Discord (app e sito) | Applicazioni vere, accesso con account del server Discord di prova (reindirizzamenti locali `127.0.0.1:47823` e `localhost:5174` già registrati) |
+| Bot dei ruoli e messaggi nei canali | Bot di prova, solo nel server di prova: non legge né scrive nella guild vera |
+| Workers AI (traduzione delle penalità) | Nessun binding in locale: traduzioni vuote, come già previsto dal codice |
+| R2 (video delle proteste) | Simulato in locale da wrangler; binding remoto escluso |
+| Siti di vetture e tracciati | Veri, solo lettura |
+| Mappe dei tracciati e YouTube | Caricati dal browser, nessuna alternativa necessaria |
+
+## Fase 4 · CLAUDE.md e docs/
+- [ ] `CLAUDE.md` (< 200 righe), con dentro:
+  - [ ] punti 1–8 in forma breve; 11, 13, 14, 15, 18–22, 26
+  - [ ] una riga di riassunto per 9 (architettura) e 10 (accesso), con rimando a `docs/architettura.md`
+  - [ ] sezione «Ambiente locale» con il punto 23 e i comandi della Fase 3
+  - [ ] le regole git di questo piano (solo il proprio branch, mai `main`)
+  - [ ] la guida citata a parole («il workflow da seguire è in docs/workflow-agentico.md»), senza import `@`
+- [ ] `docs/architettura.md`: dettaglio di 9 e 10, con gli ID delle applicazioni Discord
+- [ ] `docs/decisioni/`: una nota per decisione già presa (regole in `shared/`; Cloudflare Workers + D1; due applicazioni Discord e controllo dell'applicazione del token; PKCE + portachiavi nell'app; ora italiana; fonti esterne con anteprima; aggiornamento automatico firmato)
+- [ ] `docs/specs/_template.md` (template della guida)
+- [ ] `docs/plans/backlog.md`: tenerlo aggiornato (già creato)
+- [ ] Il README resta il manuale per gli utenti; la parte tecnica rimanda a `CLAUDE.md` e `docs/`
+- [ ] Verifica: `npm run check` verde (nessun codice toccato)
+- [ ] Commit e push
+
+## Fase 5 · Rete di test di caratterizzazione
+Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna modifica al codice di produzione, salvo il test instabile.
+- [ ] Rendere stabile il test «mostra l'errore del server vicino al pulsante» (`src/features/race-results/RaceResults.test.tsx`, punto 24): capire la causa, non aumentare il timeout a caso
+- [ ] Permessi degli endpoint: la tabella «endpoint → ruolo richiesto» verificata con un token per ruolo
+- [ ] Rotte del Worker: ogni prefisso servito dal Worker è in `run_worker_first` di `wrangler.jsonc`
+- [ ] Accesso al sito (`site/src/auth/siteAuthStore.ts`): sessione salvata, rinnovo, uscita forzata su `invalid-grant`
+- [ ] Endpoint pubblici delle gare (`/public/races`, `/public/races/:id`): forma della risposta e penalità totali
+- [ ] Lato Rust (`src-tauri`): lettura del ritorno OAuth (`state`, codice, errore) con `cargo test`
+- [ ] Verifica: `npm run check` verde; i test nuovi falliscono se si introduce volutamente un errore (prova a mano)
+- [ ] Commit e push
+
+## Fase 6 · CI su GitHub Actions
+- [ ] Workflow `ci.yml` su **ogni push** e su **ogni Pull Request verso `main`**: `npm ci` (radice e `server`), `npm run check`, build del sito, `cargo test` (Linux)
+- [ ] Azioni indicate con l'hash del commit, permessi minimi (`contents: read`)
+- [ ] Il rilascio (`desktop-release.yml`) parte solo se la CI dello stesso commit è verde
+- [ ] Regola in `CLAUDE.md`: a fine lavoro push sul proprio branch e apertura (o aggiornamento) di una PR verso `main` con `gh`; titolo in italiano; descrizione con link alla spec (se c'è), cosa cambia, come è stato verificato, cosa deve provare a mano Niko; mai il merge. Nelle sessioni cloud `gh pr` non funziona (GraphQL bloccato): si usa `gh api repos/Gnuccaria/race-control-dashboard/pulls`
+- [ ] Verifica: la CI gira verde sul branch
+- [ ] Commit e push
+
+## Fase 7 · Hook di Claude Code
+- [ ] Hook `PreToolUse`: blocca le modifiche alle migrazioni già esistenti in `server/migrations/` (si aggiungono solo file nuovi), accanto a quello dei file segreti creato in Fase 0
+- [ ] Hook `PostToolUse` su file `.ts/.tsx` modificati: `eslint` sul solo file, con l'esito restituito all'agente
+- [ ] Hook di fine lavoro: `npm run typecheck:all` (veloce); i test completi restano alla CI e a `npm run check`
+- [ ] Permessi senza conferma per i comandi sicuri: `npm run lint|typecheck|typecheck:all|test:run|test:all|check`, `npx vitest run`, `git status|diff|log`
+- [ ] Verifica: una modifica a una migrazione esistente viene bloccata; `npm run check` verde
+- [ ] Commit e push
+
+## Fase 8 · Skill e subagent
+- [ ] Skill `/task` (dalla guida, `disable-model-invocation: true`), con un ultimo passo che fa push e apre (o aggiorna) la PR verso `main` con una descrizione standard: cosa cambia, come è verificato, cosa deve provare a mano Niko
+- [ ] Skill `/nuovo-endpoint` con il dettaglio del punto 5: rotta in `app.ts`, `withAccess` con il ruolo o `authorizeSiteMember`, prefisso in `run_worker_first`, limite del corpo, codice d'errore in `ERROR_KIND_BY_SERVER_CODE` + `messages.serverErrors` in 4 lingue, test dell'API
+- [ ] Skill `/migrazione`: file numerato successivo, test, promemoria `db:migrate:remote` prima del deploy
+- [ ] Skill `/rilascio` (`disable-model-invocation: true`) con i punti 16 e 17: versione, tag, segreti di GitHub, migrazioni online e deploy
+- [ ] Subagent `revisore` (sola lettura, checklist della Fase 4 della guida), `tester`, `esploratore`
+- [ ] Verifica: provare `/task` su un task finto; `npm run check` verde
+- [ ] Commit e push
+
+## Fase 9 · Prima funzionalità con il metodo completo
+- [ ] Da qui in poi un branch per funzionalità, creato da `main` aggiornato
+- [ ] Scegliere una funzionalità piccola dal backlog (es. una parte del briefing pre-gara)
+- [ ] Spec con intervista in `docs/specs/`, piano in `docs/plans/`, task con TDD, revisione con il subagent, commit per task, PR verso `main`
+- [ ] Retrospettiva di 5 minuti e aggiornamento di `CLAUDE.md`

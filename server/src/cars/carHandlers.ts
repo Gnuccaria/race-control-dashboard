@@ -1,8 +1,10 @@
 import { readCarSourceMatches } from '../../../shared/carRules';
-import { authorizeRequest, checkMembershipWithDiscord, type MembershipChecker } from '../auth/authorizeRequest';
+import { fieldsOf } from '../../../shared/valueRules';
+import { checkMembershipWithDiscord, type MembershipChecker, withAccess } from '../auth/authorizeRequest';
 import type { Env } from '../env';
 import { errorResponse, jsonResponse } from '../http/jsonResponse';
 import { readJsonBody } from '../http/readJsonBody';
+import { defaultSourceFetch, loadRefreshSources, readRefreshFlags, type SourceFetch } from '../sources/externalSource';
 import {
   applyCarRefresh,
   combineMatches,
@@ -16,9 +18,7 @@ import {
   type StagedCarSources,
 } from './carRefresh';
 import { listCars } from './carRepository';
-import { CarSourceError, fetchBopCars, fetchOfficialCars, type SourceFetch } from './carSources';
-
-const defaultSourceFetch: SourceFetch = (url, init) => fetch(url, init);
+import { fetchBopCars, fetchOfficialCars } from './carSources';
 
 /**
  * Vetture: l'app le legge per menu e tabella; l'Organizzazione le aggiorna dai siti (catalogo ufficiale di GT7 e BoP
@@ -27,11 +27,9 @@ const defaultSourceFetch: SourceFetch = (url, init) => fetch(url, init);
 export function createCarHandlers(checkMembership: MembershipChecker = checkMembershipWithDiscord, fetchSource: SourceFetch = defaultSourceFetch) {
   return {
     /** GET /cars */
-    async listCars(request: Request, env: Env): Promise<Response> {
-      const authorization = await authorizeRequest(request, env, checkMembership, 'any');
-      if (authorization instanceof Response) return authorization;
+    listCars: withAccess(checkMembership, 'any', async (_authorization, _request: Request, env: Env): Promise<Response> => {
       return jsonResponse(200, { cars: await listCars(env.CREWS_DB) });
-    },
+    }),
 
     /**
      * POST /cars/refresh con { matches?: [{ officialId, bopKey }], apply?: boolean, refetch?: boolean } — unisce le due
@@ -41,34 +39,30 @@ export function createCarHandlers(checkMembership: MembershipChecker = checkMemb
      * ricalcolo dell'anteprima e salvataggio le riusano, così usano gli stessi dati visti nell'anteprima e restano
      * leggeri (i Worker hanno un limite di tempo di calcolo per richiesta).
      */
-    async refreshCars(request: Request, env: Env): Promise<Response> {
-      const authorization = await authorizeRequest(request, env, checkMembership);
-      if (authorization instanceof Response) return authorization;
+    refreshCars: withAccess(checkMembership, 'organization', async (authorization, request: Request, env: Env): Promise<Response> => {
       const body = await readJsonBody(request);
-      const candidate = (typeof body === 'object' && body !== null ? body : {}) as { matches?: unknown; apply?: unknown; refetch?: unknown };
+      const candidate = fieldsOf(body);
       const requestedMatches = readCarSourceMatches(candidate.matches);
-      const isBoolean = (value: unknown) => value === undefined || typeof value === 'boolean';
-      if (body === undefined || !requestedMatches || !isBoolean(candidate.apply) || !isBoolean(candidate.refetch)) {
-        return errorResponse(400, 'invalid-request');
-      }
+      const flags = readRefreshFlags(candidate);
+      if (body === undefined || !requestedMatches || !flags) return errorResponse(400, 'invalid-request');
 
-      let sources = candidate.refetch === false ? await readStagedSources(env.CREWS_DB) : null;
-      if (!sources) {
-        try {
+      const sources = await loadRefreshSources<StagedCarSources>({
+        refetch: flags.refetch,
+        readStaged: () => readStagedSources(env.CREWS_DB),
+        fetchFresh: async () => {
           const [official, bop] = await Promise.all([fetchOfficialCars(fetchSource), fetchBopCars(fetchSource)]);
-          sources = { official, bop: bop.cars, bopVersion: bop.version } satisfies StagedCarSources;
-        } catch (sourceError) {
-          if (!(sourceError instanceof CarSourceError)) throw sourceError;
-          console.error('Aggiornamento vetture', sourceError.source, sourceError.reason, sourceError.message);
-          return errorResponse(502, sourceError.reason === 'unreachable' ? 'car-source-unreachable' : 'car-source-changed', { source: sourceError.source });
-        }
-        await saveStagedSources(env.CREWS_DB, sources, authorization.discordUserId);
-      }
+          return { official, bop: bop.cars, bopVersion: bop.version };
+        },
+        saveStaged: (fresh) => saveStagedSources(env.CREWS_DB, fresh, authorization.discordUserId),
+        logLabel: 'Aggiornamento vetture',
+        errorCodes: { unreachable: 'car-source-unreachable', changed: 'car-source-changed' },
+      });
+      if (sources instanceof Response) return sources;
       const matches = combineMatches(await listSavedMatches(env.CREWS_DB), requestedMatches);
       const merged = mergeCarSources(sources.official, sources.bop, matches);
       const plan = planCarRefresh(merged.cars, await listStoredCars(env.CREWS_DB));
       const preview = describeCarRefresh(plan, merged, sources.bopVersion);
-      if (candidate.apply !== true) return jsonResponse(200, { preview });
+      if (!flags.apply) return jsonResponse(200, { preview });
 
       try {
         await applyCarRefresh(env.CREWS_DB, plan, requestedMatches);
@@ -77,6 +71,6 @@ export function createCarHandlers(checkMembership: MembershipChecker = checkMemb
         throw applyError;
       }
       return jsonResponse(200, { preview, cars: await listCars(env.CREWS_DB) });
-    },
+    }),
   };
 }

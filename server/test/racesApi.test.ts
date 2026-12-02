@@ -41,6 +41,38 @@ describe('API gare e piste', () => {
     ).run();
   });
 
+  it('salva le qualifiche con la vettura di ogni riga, le mostra sul sito e le ricontrolla', async () => {
+    const qualifying = [
+      { position: 1, crewId: 1, q1Ms: 118_432, q2Ms: 117_905 },
+      { position: 2, crewId: 2, q1Ms: 118_900, q2Ms: null },
+    ];
+    const created = await request('POST', '/races', race({ qualifying }));
+    expect(created.status).toBe(201);
+    expect((created.body.race as { qualifying: unknown }).qualifying).toEqual([
+      { position: 1, crewId: 1, q1Ms: 118_432, q2Ms: 117_905, carId: 1 },
+      { position: 2, crewId: 2, q1Ms: 118_900, q2Ms: null, carId: 2 },
+    ]);
+    const raceId = (created.body.race as { id: number }).id;
+    const publicRace = (await (await handleRequest(new Request(`https://race-control-api.test/public/races/${raceId}`), env)).json()) as { race: { qualifying: unknown[] } };
+    expect(publicRace.race.qualifying[0]).toMatchObject({ position: 1, crewNumber: 1, crewName: 'Alfa', q1Ms: 118_432, q2Ms: 117_905 });
+
+    // Q2 solo nelle posizioni 1–4 e 8–11; un equipaggio una volta sola; solo equipaggi del campionato.
+    expect((await request('PUT', `/races/${raceId}`, race({ qualifying: [{ position: 5, crewId: 1, q1Ms: 118_000, q2Ms: 117_000 }] }))).body).toMatchObject({
+      error: { code: 'invalid-race', details: { qualifying: 'invalid' } },
+    });
+    expect((await request('PUT', `/races/${raceId}`, race({ qualifying: [{ position: 1, crewId: 1 }, { position: 2, crewId: 1 }] }))).body).toMatchObject({
+      error: { details: { qualifying: 'repeated-crew' } },
+    });
+    expect((await request('PUT', `/races/${raceId}`, race({ qualifying: [{ position: 1, crewId: 3 }] }))).status).toBe(422);
+
+    // Un equipaggio presente solo nelle qualifiche non si può eliminare.
+    expect((await request('PUT', `/races/${raceId}`, race({ results: [{ position: 1, crewId: 2, laps: 29 }], qualifying }))).status).toBe(200);
+    expect((await request('DELETE', '/crews', { ids: [1] })).status).toBe(409);
+    // Senza il campo qualifiche (app non ancora aggiornata) restano quelle salvate; con un elenco vuoto si tolgono.
+    expect(((await request('PUT', `/races/${raceId}`, race())).body.race as { qualifying: unknown[] }).qualifying).toHaveLength(2);
+    expect(((await request('PUT', `/races/${raceId}`, race({ qualifying: [] }))).body.race as { qualifying: unknown[] }).qualifying).toEqual([]);
+  });
+
   it('salva una gara con il suo ordine di arrivo e la restituisce', async () => {
     const created = await request('POST', '/races', race());
     expect(created.status).toBe(201);
@@ -153,17 +185,15 @@ describe('API gare e piste', () => {
     expect(withoutLaps).toMatchObject({ status: 422, body: { error: { details: { results: 'invalid' } } } });
   });
 
-  it('gestisce le piste: inserimento, nomi unici, elenco alfabetico, uso nelle gare', async () => {
-    expect((await request('POST', '/tracks', { name: '  Spa-Francorchamps ' })).body).toEqual({
-      track: { id: 1, name: 'Spa-Francorchamps', configuration: null, continent: null, lengthMeters: null, hasReverseLayout: null },
-    });
-    await request('POST', '/tracks', { name: 'Monza' });
-    expect((await request('POST', '/tracks', { name: 'MONZA' })).status).toBe(409);
-    expect((await request('POST', '/tracks', { name: '<b>' })).status).toBe(422);
-    const trackList = (await request('GET', '/tracks')).body.tracks as { id: number; name: string; configuration: string | null }[];
-    expect(trackList.map(({ id, name, configuration }) => [id, name, configuration])).toEqual([
-      [2, 'Monza', null],
-      [1, 'Spa-Francorchamps', null],
+  it('piste: elenco alfabetico (arrivano solo dall\'aggiornamento dai siti), uso nelle gare', async () => {
+    await env.CREWS_DB.prepare(
+      "INSERT INTO tracks (id, name, name_key, configuration, country, length_meters, has_reverse_layout, map_file) VALUES (1, 'Spa-Francorchamps', 'spa-francorchamps|full course', 'Full Course', 'BE', 7044, 0, 'spa-francorchamps.png'), (2, 'Monza', 'monza|full course', 'Full Course', 'IT', 5793, 0, NULL)",
+    ).run();
+    expect((await request('POST', '/tracks', { name: 'Imola' })).status).toBe(405);
+    const trackList = (await request('GET', '/tracks')).body.tracks as unknown[];
+    expect(trackList).toEqual([
+      { id: 2, name: 'Monza', configuration: 'Full Course', country: 'IT', lengthMeters: 5793, hasReverseLayout: false, mapFile: null, reverseMapFile: null },
+      { id: 1, name: 'Spa-Francorchamps', configuration: 'Full Course', country: 'BE', lengthMeters: 7044, hasReverseLayout: false, mapFile: 'spa-francorchamps.png', reverseMapFile: null },
     ]);
 
     const withTrack = await request('POST', '/races', race({ trackId: 2 }));

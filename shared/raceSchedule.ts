@@ -1,12 +1,10 @@
 /**
  * Orari delle gare: data e ora di inizio e di fine, scritti e mostrati in ora italiana (Europe/Rome) per tutti,
- * qualunque sia il fuso orario di chi usa app e sito. Le proteste per una gara si possono mandare dall'ora di inizio
- * fino a 48 ore esatte dopo l'ora di fine. Usato da app, sito e server.
+ * qualunque sia il fuso orario di chi usa app e sito. Le finestre delle proteste (qualifiche e gara) dipendono dal
+ * campionato: vedi shared/protestTimingRules.ts. Usato da app, sito e server.
  */
 
 export const RACE_TIME_ZONE = 'Europe/Rome';
-/** Le proteste restano aperte fino a 48 ore dopo la fine della gara. */
-export const PROTEST_WINDOW_AFTER_END_MS = 48 * 60 * 60 * 1000;
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -59,17 +57,6 @@ export function raceInstants(schedule: RaceSchedule): { readonly startsAt: numbe
   return startsAt === null || endsAt === null ? null : { startsAt, endsAt };
 }
 
-/** Finestra delle proteste: dall'inizio della gara a 48 ore dopo la fine; null senza orari. */
-export function protestWindow(schedule: RaceSchedule): { readonly opensAt: number; readonly closesAt: number } | null {
-  const instants = raceInstants(schedule);
-  return instants ? { opensAt: instants.startsAt, closesAt: instants.endsAt + PROTEST_WINDOW_AFTER_END_MS } : null;
-}
-
-export function isProtestWindowOpen(schedule: RaceSchedule, now = Date.now()): boolean {
-  const window = protestWindow(schedule);
-  return window !== null && now >= window.opensAt && now <= window.closesAt;
-}
-
 /**
  * La gara è già cominciata? Le gare future non si mostrano sul sito. Senza orari (gare salvate prima) conta la data:
  * dal giorno della gara, in ora italiana.
@@ -79,4 +66,21 @@ export function hasRaceStarted(schedule: RaceSchedule, now = Date.now()): boolea
   if (instants) return now >= instants.startsAt;
   const startOfDay = romeLocalToInstant(schedule.raceDate, '00:00');
   return startOfDay === null || now >= startOfDay;
+}
+
+/** Un istante come data e ora italiane ("2026-11-18", "21:05"). */
+export function instantToRomeLocal(instantMs: number): { readonly date: string; readonly time: string } {
+  const parts = Object.fromEntries(romeParts.formatToParts(new Date(instantMs)).map((part) => [part.type, part.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+/**
+ * Fine di una gara che parte a quella data e ora (italiane) e dura quelle ore: data e ora italiane della fine,
+ * anche a cavallo della mezzanotte e del cambio dell'ora legale. null se data o ora non sono valide.
+ */
+export function raceEndAfter(raceDate: string, startTime: string, hours: number): { readonly endDate: string; readonly endTime: string } | null {
+  const startsAt = romeLocalToInstant(raceDate, startTime);
+  if (startsAt === null) return null;
+  const end = instantToRomeLocal(startsAt + hours * 60 * 60 * 1000);
+  return { endDate: end.date, endTime: end.time };
 }

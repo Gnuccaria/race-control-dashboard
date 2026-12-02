@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import tableStyles from '@/components/data-table/DataTable.module.css';
 import { StatusBadge } from '@/components/ui/StatusBadge/StatusBadge';
 import { ChevronRightIcon } from '@/components/data-table/DataTableIcons';
-import { EmptyState, LoadError, LoadingStatus } from '@/components/data-table/ListStatus';
+import { EmptyState, ServerQueryStatus } from '@/components/data-table/ListStatus';
 import { ToolPageHeader } from '@/components/layout/ToolPageHeader/ToolPageHeader';
 import { useServerQuery } from '@/hooks/useServerQuery';
 import { useI18n } from '@/i18n/useI18n';
@@ -13,7 +13,7 @@ import { protestRaceLabel } from './protestRaceLabel';
 import { protestStatusTone } from './protestStatus';
 import styles from './Protests.module.css';
 import { fetchProtests } from './services/protestApi';
-import { serverErrorText } from '@/services/serverErrorText';
+import { MissingValue } from '@/components/data-table/MissingValue';
 
 
 function ProtestTable({ protests }: { readonly protests: readonly Protest[] }) {
@@ -28,6 +28,7 @@ function ProtestTable({ protests }: { readonly protests: readonly Protest[] }) {
             <th scope="col" className={tableStyles.plainColumnHeader}>{texts.columns.race}</th>
             <th scope="col" className={tableStyles.plainColumnHeader}>{texts.columns.crew}</th>
             <th scope="col" className={tableStyles.plainColumnHeader}>{texts.columns.otherCrews}</th>
+            <th scope="col" className={tableStyles.plainColumnHeader}>{texts.columns.session}</th>
             <th scope="col" className={tableStyles.plainColumnHeader}>{texts.columns.stint}</th>
             <th scope="col" className={tableStyles.plainColumnHeader}>{texts.columns.lap}</th>
             <th scope="col" className={tableStyles.plainColumnHeader}>{texts.columns.sentAt}</th>
@@ -39,11 +40,11 @@ function ProtestTable({ protests }: { readonly protests: readonly Protest[] }) {
           {protests.map((protest) => (
             <tr key={protest.id} className={tableStyles.dataRow}>
               <td className={tableStyles.numberCell}>{protest.id}</td>
-              <td>{protestRaceLabel(protest, messages) ?? <span className={tableStyles.missingValue}>–</span>}</td>
+              <td>{protestRaceLabel(protest, messages) ?? <MissingValue />}</td>
               <td>{crewLabel(protest.crew)}</td>
               <td>
                 {protest.otherCrews.length === 0 ? (
-                  <span className={tableStyles.missingValue}>{texts.noOtherCrews}</span>
+                  <MissingValue>{texts.noOtherCrews}</MissingValue>
                 ) : (
                   <span className={styles.crewChips}>
                     {protest.otherCrews.map((crew) => (
@@ -54,7 +55,8 @@ function ProtestTable({ protests }: { readonly protests: readonly Protest[] }) {
                   </span>
                 )}
               </td>
-              <td className={tableStyles.numberCell}>{protest.stint}</td>
+              <td>{texts.sessions[protest.session]}</td>
+              <td className={tableStyles.numberCell}>{protest.stint ?? '–'}</td>
               <td className={tableStyles.numberCell}>{protest.lap}</td>
               <td>{formatTimestamp(protest.createdAt, locale)}</td>
               <td>
@@ -82,10 +84,7 @@ export function ManageProtestsPage() {
   return (
     <div className={styles.protestsPage}>
       <ToolPageHeader name={messages.tools.manageProtests.name} description={messages.tools.manageProtests.description} />
-      {queryState.status === 'loading' && <LoadingStatus>{texts.loading}</LoadingStatus>}
-      {queryState.status === 'failed' && (
-        <LoadError message={serverErrorText(messages, queryState.errorKind)} retryLabel={messages.crews.list.retry} onRetry={reload} />
-      )}
+      <ServerQueryStatus queryState={queryState} loadingText={texts.loading} onRetry={reload} />
       {queryState.status === 'loaded' &&
         (queryState.value.length === 0 ? <EmptyState title={texts.emptyTitle} description={texts.emptyDescription} /> : <ProtestTable protests={queryState.value} />)}
     </div>

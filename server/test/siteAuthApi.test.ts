@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { clearSiteMembersForTests } from '../src/siteAuth/siteDiscordAuth';
 import type { Env } from '../src/env';
-import { createTestEnv } from './support/testApp';
+import { asOurApplication, createTestEnv } from './support/testApp';
 
 /**
  * Discord simulato: codici e token di rinnovo noti danno token; il token di accesso decide l'esito della verifica
@@ -34,7 +34,7 @@ function fakeDiscord() {
     }
     return new Response('{}', { status: 500 });
   }) as typeof fetch;
-  return { calls, discordFetch };
+  return { calls, discordFetch: asOurApplication(discordFetch, 'site-app-1') };
 }
 
 const SITE = 'https://race-control-api.test';
@@ -69,7 +69,7 @@ describe('accesso al sito con Discord', () => {
 
     const tokenRequest = new URLSearchParams(discord.calls[0]?.body);
     expect(Object.fromEntries(tokenRequest)).toEqual({
-      client_id: 'app-1',
+      client_id: 'site-app-1',
       grant_type: 'authorization_code',
       code: 'code-member',
       redirect_uri: `${SITE}/accesso/discord`,

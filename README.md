@@ -19,6 +19,7 @@ Si entra nell'app con il proprio account **Discord**: la password la vede solo D
 
 Le sezioni di un altro ruolo non compaiono, e anche aprendo il loro indirizzo si vede "Pagina non trovata".
 Con **Ricorda l'accesso** l'app ti riconosce al prossimo avvio e ricontrolla ogni volta il ruolo: chi lo perde non entra più. **Esci**, nella tendina in alto a destra, chiude la sessione.
+App e sito usano due applicazioni Discord separate: l'accesso fatto sul sito vale solo per il sito, quello dell'app solo per l'app. Il server accetta solo questi accessi: un accesso Discord concesso a un'altra applicazione non vale, anche se l'account ha il ruolo.
 
 ## L'app
 
@@ -32,7 +33,16 @@ In tutte le tabelle valgono le stesse regole:
 
 ### Gestione campionati
 
-- **Crea campionato**: il **nome** (unico) e le **durate di gara**, da una a tre, in ore intere. Per ogni durata si indica anche la **durata dello stint**, da 60 a 180 minuti, da cui vengono gli stint (al massimo 12, e la gara deve dividersi in stint interi) e i cambi pilota attesi: una gara di 6 ore con stint da 60 minuti ha 6 stint e 5 cambi pilota. La **X** toglie una durata; una riga lasciata vuota non conta. Poi le **vetture ammesse**: il campo apre l'elenco delle auto del catalogo con una casella di spunta per ognuna, e le vetture scelte compaiono nel campo come clip, ognuna con la **X** per toglierla. Il filtro **Gruppo delle vetture** accanto mostra nell'elenco solo le vetture di un gruppo (Gr.1–Gr.4), per trovarle prima.
+- **Crea campionato**: tre schede. In **Generale** il **nome** (unico) e le **durate di gara**, da una a tre, in ore intere. Per ogni durata si indica anche la **durata dello stint**, da 60 a 180 minuti, da cui vengono gli stint (al massimo 12, e la gara deve dividersi in stint interi) e i cambi pilota attesi: una gara di 6 ore con stint da 60 minuti ha 6 stint e 5 cambi pilota. La **X** toglie una durata; una riga lasciata vuota non conta. Poi le **vetture ammesse**: il campo apre l'elenco delle auto del catalogo con una casella di spunta per ognuna, e le vetture scelte compaiono nel campo come clip, ognuna con la **X** per toglierla. Il filtro **Gruppo delle vetture** accanto mostra nell'elenco solo le vetture di un gruppo (Gr.1–Gr.4), per trovarle prima. Infine **qualifiche e proteste**, da menu con valori fissi e obbligatori:
+    - **anticipo delle qualifiche** sulla partenza della gara (1, 2, 3, 6, 12 ore, 1, 2, 3, 5, 7 giorni) e **durata delle qualifiche** (da 10 a 120 minuti);
+    - **proteste dopo le qualifiche**: si mandano dall'inizio delle qualifiche fino a 1, 2, 3, 6, 12 ore o 1 giorno dopo la loro fine;
+    - **proteste dopo la gara**: dall'inizio della gara fino a 6, 12 ore o 1, 2, 3, 5, 7 giorni dopo la fine.
+
+    Le qualifiche con le loro proteste devono finire prima della partenza della gara: le due finestre non si sovrappongono e il sistema capisce dall'orario di invio se una protesta riguarda le qualifiche o la gara. I campionati creati prima tengono 2 giorni dopo la gara e vanno completati con le qualifiche alla prima modifica.
+  - **Gestione stint**: per ogni durata l'**orario di partenza** (ora italiana, obbligatorio); sotto compaiono gli orari di inizio di tutti gli stint, calcolati da soli. Creando una gara, scelta la durata, l'ora di inizio si compila con questo orario e l'ora di fine con inizio + durata (anche il giorno dopo, se la gara supera la mezzanotte); cambiando a mano l'inizio, la fine si ricalcola.
+  - **Impostazioni di sessione**: le impostazioni della stanza di Gran Turismo 7, con le stesse sezioni e lo stesso ordine del gioco (Impostazioni gara, Impostazioni regolamento, Impostazioni penalità, Limitazioni opzioni di guida): menu, slider (con "Nessun limite" o "Predefinita" all'estrema sinistra dove il gioco li prevede) e caselle delle mescole. Come nel gioco, rifornimento e carburante iniziale si attivano con il consumo sopra 0x, le mescole con le gomme "Da corsa" e il cambio di mescola obbligato con almeno una sosta; "Opzioni impostazioni" resta su "Tutti". Sotto ogni voce c'è il valore per la **qualifica**: la prima volta che si sceglie quello della gara, la qualifica prende lo stesso, poi si cambia a parte. Soste minime, cambio di mescola obbligato, tempo per completare la gara e penalità della corsia dei box valgono solo per la gara. Le impostazioni si salvano con il campionato e serviranno per il briefing pre-gara.
+
+  I campionati creati prima hanno le impostazioni iniziali del gioco e vanno completati con gli orari di partenza alla prima modifica.
 - **Gestisci campionato**: tabella dei campionati con durate, stint e numero di vetture ammesse. Nel dettaglio si modificano tutti i dati:
   - un nuovo nome passa anche alle gare e agli equipaggi del campionato;
   - una durata già usata da qualche gara non si può togliere né cambiarne lo stint;
@@ -43,11 +53,17 @@ In tutte le tabelle valgono le stesse regole:
   - **Aggiorna dati** fa scaricare al server i dati di serie dal catalogo ufficiale di Gran Turismo 7 (gran-turismo.com) e il BoP Midspeed da gt-engine.com, e mostra l'**anteprima**: vetture nuove, con dati cambiati, eliminate, e quelle non più nei siti che restano perché usate da equipaggi o gare.
   - Se un'auto ha un nome diverso nei due siti (per esempio "BMW M3 GT '11" e "M3 GT3 '11"), compare tra le **vetture senza BoP trovato**: si sceglie a mano la corrispondente di gt-engine (o "Nessuna") e si ricalcola l'anteprima. Le scelte restano per i prossimi aggiornamenti.
   - **Invia al server**, dopo una conferma, salva. Le vetture già usate restano collegate a equipaggi, gare e campionati. Se un sito non risponde o è cambiato, non si salva nulla e l'app lo dice.
-- **Gestisci gare**: tabella delle gare (campionato, round, nome, tracciato, data, ultima modifica), con filtri per campionato, tracciato e intervallo di date. **Crea gara** apre un form a due schede:
-  - **Anagrafica**: nome della gara (facoltativo); **campionato**, da tutti quelli creati; **durata**, solo tra quelle del campionato, scelta da sola se è una sola; **round** (1–99); **data e ora di inizio** e **data e ora di fine**, in ora italiana, obbligatorie (le ore e i minuti si scelgono dai menu, a 24 ore; a 12 ore con AM/PM solo con l'app in inglese), anche nel futuro: le gare si possono inserire in anticipo. Facoltativi il **tracciato** (si sceglie Continente → Tracciato → Configurazione, anche in versione al contrario se prevista) e i **giri totali**.
-  - **Dettagli**: l'ordine di arrivo su 14 posizioni, con i soli equipaggi del campionato. Ogni riga ha la vettura (quella che l'equipaggio usa in quel campionato, che resta legata alla gara anche se poi cambia auto), i **giri completati** e il **distacco** facoltativo dal primo (es. `1:05,320`). Le righe vuote sono ammesse; un equipaggio ripetuto viene segnalato.
+- **Gestisci tracciati**: tabella dei tracciati con **nazione**, **tracciato**, **configurazione**, **lunghezza** (in km e in miglia), **reversibile** (si può correre al contrario) e il link alla **mappa**, con i filtri Nazione → Tracciato → Configurazione. I tracciati non si aggiungono a mano: arrivano solo da qui.
+  - **Aggiorna dati** fa leggere al server l'elenco del wiki di Gran Turismo (gran-turismo.fandom.com, "Gran Turismo 7/Track List") e le mappe di gt-engine.com, e mostra l'**anteprima**: configurazioni nuove, con dati cambiati, eliminate, e quelle non più nel wiki che restano perché usate da gare.
+  - Le mappe si abbinano da sole per nome. Quelle che non si trovano compaiono tra le **configurazioni senza mappa**: si sceglie a mano la mappa (o "Nessuna") e si ricalcola l'anteprima. Le scelte restano per i prossimi aggiornamenti. Le mappe servono per il briefing pre-gara e non sono nostre: sotto va citato gt-engine.com con il link.
+  - Al primo aggiornamento i vecchi tracciati (quelli importati prima dal CSV) passano alla configurazione del wiki con lo stesso nome o con il nome più simile, e le gare restano collegate. Quelli usati da gare senza una configurazione corrispondente compaiono tra i **vecchi tracciati usati da gare**: si sceglie la configurazione o "Nessuna" (le gare restano senza tracciato).
+  - **Invia al server**, dopo una conferma, salva.
+- **Gestisci gare**: tabella delle gare (campionato, round, nome, tracciato, data, ultima modifica), con filtri per campionato, tracciato e intervallo di date. **Crea gara** apre un form a tre schede (le stesse nel dettaglio di una gara):
+  - **Anagrafica**: nome della gara (facoltativo); **campionato**, da tutti quelli creati; **durata**, solo tra quelle del campionato, scelta da sola se è una sola; **round** (1–99); **data e ora di inizio** e **data e ora di fine**, in ora italiana, obbligatorie (le ore e i minuti si scelgono dai menu, a 24 ore; a 12 ore con AM/PM solo con l'app in inglese), anche nel futuro: le gare si possono inserire in anticipo. Facoltativi il **tracciato** (si sceglie Nazione → Tracciato → Configurazione, con la lunghezza in km e miglia, anche in versione al contrario se prevista) e i **giri totali**.
+  - **Qualifiche**: l'ordine delle qualifiche su 14 posizioni, come la scheda Gara (soli equipaggi del campionato, vettura della riga, doppioni segnalati), con il **tempo Q1** e il **tempo Q2**, cioè il miglior giro di ogni sessione (es. `1:58.432`; si può scrivere anche con la virgola e diventa `M:SS.DDD` uscendo dalla casella). I tempi sono facoltativi; il tempo Q2 c'è solo nelle posizioni 1–4 e 8–11.
+  - **Gara**: l'ordine di arrivo su 14 posizioni, con i soli equipaggi del campionato. Ogni riga ha la vettura (quella che l'equipaggio usa in quel campionato, che resta legata alla gara anche se poi cambia auto), i **giri completati** e il **distacco** facoltativo dal primo (es. `1:05,320`). Le righe vuote sono ammesse; un equipaggio ripetuto viene segnalato.
 
-  Eliminare una gara cancella anche classifica, cambi pilota e penalità. Le proteste per una gara si possono mandare dal sito dall'ora di inizio fino a 48 ore esatte dopo l'ora di fine. Sul sito le gare compaiono anche prima di iniziare, con meteo e documentazione.
+  Eliminare una gara cancella anche classifica, cambi pilota e penalità. Le proteste per una gara si possono mandare dal sito nelle finestre scelte nel campionato: durante le qualifiche e fino alla finestra dopo la loro fine, e dall'inizio della gara fino alla finestra dopo la fine. Sul sito le gare compaiono anche prima di iniziare, con meteo e documentazione.
 
 ### Gestione equipaggi
 
@@ -77,7 +93,7 @@ I valori dei calcolatori restano salvati sul computer: chiudere e riaprire l'app
 
 ### Strumenti dei Commissari Sportivi
 
-- **Gestisci proteste**: le proteste mandate dal sito, con gara, equipaggi coinvolti, stint, giro, curva, descrizione e video (caricato o da YouTube). Nel dettaglio, l'**Esito** è definitivo:
+- **Gestisci proteste**: le proteste mandate dal sito, con gara, sessione (qualifiche o gara), equipaggi coinvolti, stint (solo per la gara), giro, curva, descrizione e video (caricato o da YouTube). Nel dettaglio, l'**Esito** è definitivo:
   - **Respingi protesta** acceso: la protesta è respinta, con la motivazione obbligatoria;
   - spento: la protesta è accolta e si decide la **penalità** per le vetture coinvolte: decisione per ogni vettura (reprimenda, secondi, posizioni in griglia, squalifica), articolo violato, documento e motivazione.
 
@@ -96,29 +112,25 @@ I valori dei calcolatori restano salvati sul computer: chiudere e riaprire l'app
 Si apre nel browser, nella lingua del browser (italiano, inglese, francese o tedesco) e con il tema del sistema.
 
 - **Sessioni di gara**: l'elenco delle gare, comprese quelle inserite in anticipo, con gli stessi filtri dell'app (filtri e ordinamento restano nell'indirizzo, che si può condividere). La pagina di una gara mostra data, tracciato, durata e giri totali, poi quattro schede:
-  - **Qualifiche**: non ancora disponibile.
+  - **Qualifiche**: l'ordine delle qualifiche con lo stesso aspetto della classifica, con i tempi Q1 e Q2.
   - **Gara** (la scheda iniziale): la classifica con vettura, giri, distacco e penalità (decisioni a tempo più cambi pilota, come nel referto). Per una gara non ancora disputata è vuota.
   - **Meteo**: il pattern meteo salvato in Crea pattern meteo, con la qualifica e una riga per stint; ogni slot mostra l'icona del meteo e il codice.
   - **Documentazione**: briefing pre-gara e referto di qualifica (non ancora disponibili) e **referto di gara**. Accanto a ogni documento ci sono "Visualizza" e il pulsante con l'icona per scaricare il PDF. "Visualizza" divide lo spazio: l'elenco si stringe a sinistra e a destra compare il PDF; aprendo un altro documento, il suo PDF prende il posto di quello aperto. Il referto è in italiano con il sito in italiano e in inglese con le altre lingue; la classifica ha nella colonna Leader la durata della gara per il primo e il distacco per gli altri, e le penalità comprendono in fondo quelle dei **cambi pilota** (una riga per vettura, con i secondi arrotondati per eccesso).
-- **Accesso con Discord**: basta far parte del server Discord della lega. L'equipaggio si riconosce dal ruolo Discord.
+- **Accesso con Discord**: basta far parte del server Discord della lega. L'equipaggio si riconosce dal ruolo Discord. Discord chiede di autorizzare **Race Control – Sito**, l'applicazione del sito, diversa da quella dell'app.
 - **Invia ticket di disconnessione** (quando la Direzione Gara ha aperto l'invio): posizione, distacco e giro della disconnessione. Il risultato arriva sulla pagina del ticket, che si aggiorna da sola. Al massimo 3 ticket in attesa a persona.
-- **Invia protesta**: la gara, tra quelle dei campionati del proprio equipaggio aperte alle proteste; stint, giro, curva, gli altri equipaggi coinvolti, una descrizione e, se si vuole, un video (MP4, WebM o MOV, fino a 100 MB) o un link YouTube. Il video si può aggiungere anche dopo, entro 24 ore dall'invio. I video caricati si cancellano dopo 30 giorni. Al massimo 10 proteste in 24 ore a persona.
+- **Invia protesta**: la gara, tra quelle dei campionati del proprio equipaggio con una finestra delle proteste aperta (qualifiche o gara: lo decide l'orario di invio, e il menu lo indica accanto alla gara); lo stint (solo per le proteste di gara), giro, curva, gli altri equipaggi coinvolti, una descrizione e, se si vuole, un video (MP4, WebM o MOV, fino a 100 MB) o un link YouTube. Il video si può aggiungere anche dopo, entro 24 ore dall'invio. I video caricati si cancellano dopo 30 giorni. Al massimo 10 proteste in 24 ore a persona.
 - La **campanella del sito** avvisa quando un ticket ha il risultato o una protesta è stata decisa.
 
-## Importare equipaggi e piste da un file CSV
+## Importare gli equipaggi da un file CSV
 
-Dalla cartella `server`, i file esportati da Excel ("Salva come → CSV") sostituiscono l'elenco online. Con `--dry-run` il comando mostra cosa cambierebbe senza scrivere nulla. Se anche una sola riga ha un problema non cambia niente, e ogni riga da correggere viene elencata con il motivo.
+Dalla cartella `server`, il file esportato da Excel ("Salva come → CSV") sostituisce l'elenco online. Con `--dry-run` il comando mostra cosa cambierebbe senza scrivere nulla. Se anche una sola riga ha un problema non cambia niente, e ogni riga da correggere viene elencata con il motivo.
 
 ```bash
-npm run crews:import -- data/crews.csv --dry-run
-```
-```bash
-npm run tracks:import -- data/tracks.csv --dry-run
+npm run crews:import -- percorso/equipaggi.csv --dry-run
 ```
 
 - **Equipaggi**: nome e numero obbligatori; auto, campionato (uno di quelli creati nell'app, oppure "Nessuno") e colore facoltativi. Ogni riga aggiorna l'equipaggio con lo stesso numero, così le gare restano collegate. Il campionato della riga si aggiunge a quelli già salvati; "Nessuno" li toglie tutti.
-- **Vetture**: non si importano più da CSV: si aggiornano dall'app, in Gestisci vetture.
-- **Piste**: una riga per configurazione, con continente, lunghezza e versione al contrario.
+- **Vetture** e **tracciati**: non si importano più da CSV: si aggiornano dall'app, in Gestisci vetture e Gestisci tracciati.
 
 Le righe non più nel file vengono eliminate, tranne quelle ancora usate da un equipaggio o da una gara.
 
@@ -130,7 +142,7 @@ Dalla cartella `server`, questo comando cancella **tutti i dati** online (equipa
 npx wrangler d1 execute race-control --remote --file scripts/clear-all-data.sql
 ```
 
-Dopo, vanno ricreati vetture (Gestisci vetture → Aggiorna dati), piste (importazione da CSV) e campionati (dall'app).
+Dopo, vanno ricreati vetture (Gestisci vetture → Aggiorna dati), tracciati (Gestisci tracciati → Aggiorna dati) e campionati (dall'app).
 
 ## Installazione e pubblicazione
 
@@ -147,6 +159,10 @@ npm run desktop:dev
 ```bash
 npm run desktop:build
 ```
+
+Discord: servono due applicazioni nel Developer Portal (https://discord.com/developers/applications), entrambe con **Public Client** attivo (nessun client secret):
+- quella dell'**app desktop**, con il reindirizzamento `http://127.0.0.1:47823/discord/callback` (ID in `src/config/discordConfig.ts` e `DISCORD_APPLICATION_ID` di `server/wrangler.jsonc`);
+- quella del **sito**, con i reindirizzamenti `https://<indirizzo del sito>/accesso/discord` e, per lo sviluppo, `http://localhost:5174/accesso/discord` (ID in `shared/siteAuth.ts` e `DISCORD_SITE_APPLICATION_ID` di `server/wrangler.jsonc`).
 
 Server e sito, dalla cartella `server`. Prima le migrazioni del database, poi la pubblicazione:
 
