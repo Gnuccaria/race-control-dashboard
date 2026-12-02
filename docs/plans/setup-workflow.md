@@ -1,11 +1,11 @@
 # Piano: adozione del workflow agentico
 
-Riferimento: `docs/workflow-agentico.md`. Branch di lavoro: `claude/ecstatic-albattani-s3jokp`. Lavori non pianificati: `docs/plans/backlog.md`.
+Riferimento: `docs/workflow-agentico.md`. Lavori non pianificati: `docs/plans/backlog.md`.
 Regola del piano: ogni fase si chiude con i controlli verdi (dalla Fase 2 basta `npm run check`) e un commit; dopo ogni fase app, sito e server funzionano come prima.
 Niko usa Claude Code solo dal browser (sessioni cloud), mai in locale: hook e impostazioni di `.claude/` devono funzionare nel container cloud (Linux). L'app e il sito in locale li avvia Niko sul suo PC.
 
 ## Come lavoriamo con git
-- L'agente lavora solo sul suo branch `claude/*` e può farci push senza chiedere: l'ambiente cloud è temporaneo e il lavoro non deve andare perso.
+- Ogni sessione lavora sul proprio branch `claude/*`, creato da `main` aggiornato, e porta il lavoro su `main` tramite una Pull Request. Sul proprio branch l'agente può fare push senza chiedere: l'ambiente cloud è temporaneo e il lavoro non deve andare perso.
 - `main` non si tocca mai: si aggiorna solo con una Pull Request, e anche Niko unisce solo tramite PR. Push su `main` e push forzati sono **vietati** nei permessi, non solo da confermare. I tag chiedono sempre conferma.
 - Protezione su GitHub (attivata da Niko, verificata dall'agente con l'API): ruleset «Protezione main» sul branch predefinito, attivo, senza eccezioni; vieta cancellazione e push forzati e richiede una Pull Request (0 approvazioni).
 - Se le regole di permesso non riescono a distinguere i branch, l'agente lo dice prima di procedere e si decide insieme.
@@ -34,13 +34,10 @@ Niko usa Claude Code solo dal browser (sessioni cloud), mai in locale: hook e im
 - [x] Commit e push
 
 ## Fase 1 · Pulizia (nessun cambio di comportamento)
-- [ ] Mostrare a Niko, **prima di cancellare**:
-  - [ ] il contenuto della cartella locale `cap/` (attesi solo `node_modules` della prova CAP, ignorati da git)
-  - [ ] la prova che `scripts/prepareLocalServer.mjs`, `scripts/ensureSiteBuild.mjs` e `scripts/startOnlineApp.mjs` sono orfani (nessun riferimento in `package.json`, `server/package.json`, `src-tauri/tauri.conf.json`, workflow e codice)
-- [ ] Dopo l'ok: cancellare `cap/` e gli script orfani, togliere `cap/gen` da `eslint.config.js` e `.gitignore`
-- [ ] I branch remoti `claude/demo-ruoli-locale` e `claude/poc-cap-odata` li cancella Niko a mano
-- [ ] Verifica: lint, typecheck e test come oggi
-- [ ] Commit e push
+- [x] Script in `scripts/` (`prepareLocalServer.mjs`, `ensureSiteBuild.mjs`, `startOnlineApp.mjs`): verificato che non sono usati da nessuna parte (nessun riferimento in `package.json`, `server/package.json`, `src-tauri/tauri.conf.json`, workflow, configurazioni di Vite, codice e README, né in alcun commit dal primo); l'unico riferimento è l'import di `ensureSiteBuild.mjs` dentro `prepareLocalServer.mjs`. Non cancellati: la decisione passa alla Fase 3a
+- [x] Branch remoti `claude/demo-ruoli-locale` e `claude/poc-cap-odata`: già cancellati (verificato il 2/12/2026 con l'API di GitHub, in sola lettura: 404 su entrambi)
+- [x] Verifica: lint, typecheck e test come oggi (radice e `server`)
+- [x] Commit e push
 
 ## Fase 2 · Comandi unici
 - [ ] `package.json` (radice):
@@ -62,6 +59,7 @@ La fase si divide in due parti.
 - [ ] Verificare che l'ID del server Discord e quelli dei canali degli equipaggi siano configurabili (variabili o dati) e non scritti nel codice; se non lo sono, dire a Niko cosa va cambiato **prima** di farlo
 - [ ] Dire a Niko quali permessi servono al bot di prova e quali opzioni del Developer Portal (es. Server Members Intent), guardando come il codice legge membri, ruoli e canali
 - [ ] `server/wrangler.local.jsonc` (solo sviluppo): D1 locale, R2 simulato in locale, ID del server Discord di prova (segnaposto finché Niko non lo crea), **senza** il binding Workers AI e **senza** il binding R2 `remote: true` (escluso solo qui; la rimozione da `wrangler.jsonc` è nel backlog)
+- [ ] Script in `scripts/` (`prepareLocalServer.mjs`, `ensureSiteBuild.mjs`, `startOnlineApp.mjs`, oggi non usati): valutare se riusarli, adattandoli, per `server:dev` e `desktop:dev:online`, oppure cancellarli e scriverne di nuovi. Se alla fine della Fase 3 non servono, cancellarli
 - [ ] `server/.dev.vars.example`: `DISCORD_BOT_TOKEN` del bot di prova e ID del server di prova, solo con segnaposto, mai i valori veri
 - [ ] Script `server:dev` (dalla radice): migrazioni locali + `wrangler dev` su `127.0.0.1:8787`
 - [ ] Script `desktop:dev:local` (app sul server locale); l'avvio online resta con un nome esplicito, `desktop:dev:online`; `desktop:dev` da solo non punta più alla produzione

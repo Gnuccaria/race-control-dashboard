@@ -34,7 +34,7 @@ In `CLAUDE.md` la guida si cita a parole («il workflow da seguire è in docs/wo
    - funzionalità in `src/features/<nome>/{components,hooks,model,services}`;
    - parti generiche dell'app in `src/components` e `src/hooks`: `ServerQueryStatus`, `useSelectionDelete`, `SourceRefreshPanel`, `CatalogTable`, `MissingValue`;
    - controlli di base in `shared/valueRules.ts`: `fieldsOf`, `isPositiveInteger`, `normalizeSpaces`.
-8. **Git e privacy.** Commit e push solo sul branch di lavoro; `main` si aggiorna solo con una Pull Request che unisce Niko. Messaggi dei commit in italiano. L'email di Niko non va mai in richieste esterne. Regole git complete in `docs/plans/setup-workflow.md`, sezione «Come lavoriamo con git».
+8. **Git e privacy.** Ogni sessione lavora sul proprio branch `claude/*`, creato da `main` aggiornato; `main` si aggiorna solo con una Pull Request che unisce Niko. Messaggi dei commit in italiano. L'email di Niko non va mai in richieste esterne. Regole git complete in `docs/plans/setup-workflow.md`, sezione «Come lavoriamo con git».
 
 ## Decisioni architetturali
 
@@ -72,6 +72,6 @@ In `CLAUDE.md` la guida si cita a parole («il workflow da seguire è in docs/wo
     - cargo fallisce con `CRYPT_E_NO_REVOCATION_CHECK` se manca `check-revoke = false` in `%USERPROFILE%\.cargo\config.toml`;
     - meglio tenere il progetto fuori da OneDrive.
 24. **Test instabile** (task della Fase 5): «mostra l'errore del server vicino al pulsante» (`src/features/race-results/RaceResults.test.tsx`) a volte fallisce quando il computer è sotto carico.
-25. **Avanzi da pulire** (backlog): la cartella locale `cap/`, gli script orfani in `scripts/`, i due branch remoti da cancellare a mano.
+25. **Avanzi da pulire** (backlog): gli script non usati in `scripts/` (riusarli o cancellarli si decide nella Fase 3a).
 26. **Equipaggio di chi scrive dal sito.** Si riconosce dal ruolo Discord collegato nella scheda dell'equipaggio; se manca, dal nome del ruolo «#N …».
 27. **In attesa** (backlog): pubblicazione del sito (dominio, pubblicazione automatica); briefing pre-gara; i punti 3–10 dell'analisi di sicurezza.

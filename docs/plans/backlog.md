@@ -8,8 +8,7 @@ Lavori decisi ma non ancora pianificati. Quando uno parte, diventa una spec in `
 - [ ] **Worker di prova su Cloudflare**, con un suo database D1 e un suo bucket R2, per provare online senza toccare i dati veri.
 
 ## Avanzi da pulire (punto 25)
-- [ ] Cartella locale `cap/` e script orfani in `scripts/`: previsti nella Fase 1 di `setup-workflow.md`.
-- [ ] Branch remoti `claude/demo-ruoli-locale` e `claude/poc-cap-odata`: li cancella Niko a mano da GitHub.
+- [ ] Script non usati in `scripts/` (`prepareLocalServer.mjs`, `ensureSiteBuild.mjs`, `startOnlineApp.mjs`): riusarli o cancellarli si decide nella Fase 3a di `setup-workflow.md`.
 
 ## In attesa (punto 27)
 - [ ] **Pubblicazione del sito**: dominio personalizzato e pubblicazione automatica a ogni merge su `main`.
