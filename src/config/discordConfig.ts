@@ -1,18 +1,25 @@
+import { resolveDiscordIds } from './appServerMode';
+
 /**
  * Configurazione del login con Discord. Sono identificativi pubblici, non segreti:
  * l'app usa il flusso PKCE per client pubblici e non contiene alcun client secret.
+ *
+ * ID del server e dei ruoli: da VITE_DISCORD_* (server Discord di prova con `npm run desktop:dev:local`),
+ * altrimenti quelli del server vero (installer e `npm run desktop:dev:online`). Regole in appServerMode.ts.
  */
+const discordIds = resolveDiscordIds(import.meta.env);
+
 export const DISCORD_CONFIG = {
-  /** Developer Portal → Informazioni generali → ID applicazione. */
+  /** Developer Portal → Informazioni generali → ID applicazione. Lo stesso anche in locale (applicazione vera, opzione A). */
   applicationId: '1570595596836937748',
   /** Server in cui si verifica il ruolo. */
-  guildId: '1569698028938600458',
+  guildId: discordIds.guildId,
   /** Ruolo Organizzazione: Gestisci campionato (e accesso all'app). */
-  organizationRoleId: '1569700040602292346',
+  organizationRoleId: discordIds.organizationRoleId,
   /** Ruolo Direttore Gara: Strumenti pre-gara e strumenti della Direzione Gara (e accesso all'app). */
-  raceControlRoleId: '1569716852886605844',
+  raceControlRoleId: discordIds.raceControlRoleId,
   /** Ruolo Commissari Sportivi: strumenti dei Commissari Sportivi (e accesso all'app). */
-  stewardsRoleId: '1569718968183296130',
+  stewardsRoleId: discordIds.stewardsRoleId,
   /** Deve coincidere con il reindirizzamento registrato nel Developer Portal (OAuth2 → Reindirizzamenti). */
   redirectPort: 47823,
   redirectPath: '/discord/callback',

@@ -63,7 +63,7 @@ In `CLAUDE.md` la guida si cita a parole («il workflow da seguire è in docs/wo
 
 ## Trappole note
 
-18. **`npm run desktop:dev` usa il server e il database online**, cioè i dati veri (cambia con la Fase 3).
+18. **Due avvii in sviluppo** (dalla Fase 3a): `npm run desktop:dev:online` usa il server e il database online, cioè i dati veri (etichetta rossa «PRODUZIONE · dati reali»); `npm run desktop:dev:local` usa il server locale e il Discord di prova («SERVER LOCALE»). `npm run desktop:dev` da solo ricorda i due comandi ed esce.
 19. Un nuovo prefisso di endpoint va aggiunto a `run_worker_first` in `server/wrangler.jsonc`, altrimenti risponde la pagina del sito.
 20. `readJsonBody` accetta al massimo 2 KB: per corpi più grandi serve un limite apposito (`MAX_*_BODY_BYTES`).
 21. Un server nuovo chiamato dall'app va aggiunto alla capability HTTP di Tauri (`src-tauri/capabilities/default.json`).

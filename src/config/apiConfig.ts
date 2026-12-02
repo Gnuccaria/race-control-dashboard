@@ -1,5 +1,5 @@
 /**
- * Indirizzo del server su Cloudflare Workers, da VITE_CREW_API_URL in .env.production (vedi .env.example).
- * Vale anche in sviluppo: vite.config.ts lo legge da lì, così l'indirizzo è scritto in un solo posto.
+ * Indirizzo del server, da VITE_CREW_API_URL (vedi vite.config.ts): quello su Cloudflare Workers di
+ * .env.production per l'installer e `desktop:dev:online`, http://127.0.0.1:8787 per `desktop:dev:local`.
  */
 export const CREW_API_URL = (import.meta.env.VITE_CREW_API_URL ?? '').replace(/\/$/, '');

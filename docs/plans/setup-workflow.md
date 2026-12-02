@@ -78,19 +78,26 @@ Esito dell'analisi:
 - [x] Commit, push e PR
 
 #### PR B · App e sito in locale
-- [ ] `src/config/discordConfig.ts`: ID del server e dei ruoli da `VITE_DISCORD_*`; i valori attuali come predefiniti **solo** per l'installer e `desktop:dev:online`, con un test che li confronta con quelli di oggi
-- [ ] `scripts/startLocalApp.mjs` → `desktop:dev:local`: dal file delle variabili locali legge **solo** le chiavi degli ID, per nome; mai `DISCORD_BOT_TOKEN` né il resto del file nell'ambiente di Vite o Tauri (test); se mancano gli ID di prova si ferma con un messaggio chiaro, senza ripiegare sugli ID veri
-- [ ] `scripts/startOnlineApp.mjs` → `desktop:dev:online`
-- [ ] `desktop:dev` stampa «Usa desktop:dev:local (server locale) o desktop:dev:online (produzione)» ed esce con errore
-- [ ] `src-tauri/tauri.local.conf.json`: capability HTTP per `http://127.0.0.1:8787/*` solo in sviluppo, non nell'installer
-- [ ] `site:dev:local`: il proxy di `site:dev` verso `127.0.0.1:8787`
-- [ ] Commento di `vite.config.ts` aggiornato
-- [ ] Prova reale che in `desktop:dev:local` `VITE_CREW_API_URL` vale `http://127.0.0.1:8787` e non l'indirizzo di produzione
-- [ ] In sviluppo l'app mostra in modo visibile a quale server è collegata (es. scritta «SERVER LOCALE» e indirizzo in console all'avvio)
-- [ ] Verifica: `npm run check` verde
+- [x] `src/config/discordConfig.ts`: ID del server e dei ruoli da `VITE_DISCORD_GUILD_ID`, `VITE_DISCORD_ORGANIZATION_ROLE_ID`, `VITE_DISCORD_RACE_CONTROL_ROLE_ID` e `VITE_DISCORD_STEWARDS_ROLE_ID` (l'ID dell'applicazione resta quello vero: opzione A). I valori attuali come predefiniti **solo** per l'installer e `desktop:dev:online`, con un test che verifica che i predefiniti siano identici a quelli di oggi. In `desktop:dev:local`, se mancano gli ID di prova, l'avvio si ferma con un messaggio chiaro: **niente ripiego silenzioso sugli ID veri**
+- [x] Corrispondenza dei nomi verificata: `DISCORD_REQUIRED_ROLE_ID` del server è il ruolo Direttore Gara (`raceControlRoleId` in `server/src/auth/authorizeRequest.ts`), cioè `VITE_DISCORD_RACE_CONTROL_ROLE_ID` dell'app
+- [x] `scripts/startLocalApp.mjs` → `desktop:dev:local`: da `server/.dev.vars` legge **solo** le chiavi degli ID, per nome; `DISCORD_BOT_TOKEN` e il resto del file non arrivano mai all'ambiente di Vite o Tauri (tutto ciò che è `VITE_*` finisce nell'app compilata). Test che lo verifica
+- [x] `scripts/startOnlineApp.mjs` → `desktop:dev:online`
+- [x] `desktop:dev` stampa «Usa desktop:dev:local (server locale) o desktop:dev:online (produzione)» ed esce con errore
+- [x] `src-tauri/tauri.local.conf.json`: capability HTTP per `http://127.0.0.1:8787/*` solo in sviluppo, non nell'installer (capability scritta nel file, accanto a `default`; usata solo da `tauri dev --config` in `startLocalApp.mjs`). La compilazione Rust non si può provare nel container cloud (mancano GTK/WebKit): la prova è di Niko, con `desktop:dev:local`
+- [x] `site:dev:local`: il proxy di `site:dev` verso `127.0.0.1:8787`, configurabile con `LOCAL_SERVER_URL` (senza prefisso `VITE_`, non entra nel sito). Modalità di Vite `local-server`: Vite non accetta `local` come nome
+- [x] Commento di `vite.config.ts` aggiornato
+- [x] Protezione dell'installer: nella build di produzione, se `VITE_CREW_API_URL` punta a `127.0.0.1` o `localhost`, `vite.config.ts` si ferma con un errore chiaro (test)
+- [x] Prova reale che in `desktop:dev:local` `VITE_CREW_API_URL` vale `http://127.0.0.1:8787` e non l'indirizzo di produzione
+- [x] In sviluppo l'app mostra in modo visibile a quale server è collegata, anche nella schermata di accesso: etichetta «SERVER LOCALE» in `desktop:dev:local`, etichetta rossa «PRODUZIONE · dati reali» in `desktop:dev:online` (4 lingue), indirizzo in console all'avvio. Solo con `import.meta.env.DEV`, mai nell'installer (verificato sul bundle compilato). L'etichetta (`src/app/ServerModeBadge/`) si carica con `lazy` solo se `import.meta.env.DEV`; i suoi testi in 4 lingue stanno nel componente e non in `src/i18n/messages`, così nell'installer non c'è nemmeno il testo
+- [x] Verifica: `npm run check` verde
+- [x] Commit, push e PR
+
+#### PR C · Test instabile (anticipata dalla Fase 5)
+- [ ] Rendere stabile il test «mostra l'errore del server vicino al pulsante» (`src/features/race-results/RaceResults.test.tsx`, punto 24): capire la causa, non aumentare il timeout a caso
+- [ ] Verifica: `npm run check` verde, anche con più esecuzioni di fila
 - [ ] Commit, push e PR
 
-#### Dopo le due PR
+#### Dopo le PR A e B
 - [ ] Sezione «Ambiente locale» in `CLAUDE.md` (Fase 4) con avvio, dati di esempio e note per il PC Windows di Niko (punto 23)
 - [ ] Se alla fine della Fase 3 uno degli script in `scripts/` non serve più, cancellarlo
 
@@ -129,7 +136,7 @@ Parte quando Niko dice che server Discord e bot di prova sono pronti.
 
 ## Fase 5 · Rete di test di caratterizzazione
 Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna modifica al codice di produzione, salvo il test instabile.
-- [ ] Rendere stabile il test «mostra l'errore del server vicino al pulsante» (`src/features/race-results/RaceResults.test.tsx`, punto 24): capire la causa, non aumentare il timeout a caso
+- Il test instabile «mostra l'errore del server vicino al pulsante» (punto 24) è anticipato nella PR C della Fase 3a
 - [ ] Permessi degli endpoint: la tabella «endpoint → ruolo richiesto» verificata con un token per ruolo
 - [ ] Rotte del Worker: ogni prefisso servito dal Worker è in `run_worker_first` di `wrangler.jsonc`
 - [ ] Accesso al sito (`site/src/auth/siteAuthStore.ts`): sessione salvata, rinnovo, uscita forzata su `invalid-grant`
@@ -148,6 +155,7 @@ Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna
 
 ## Fase 7 · Hook di Claude Code
 - [ ] Hook `PreToolUse`: blocca le modifiche alle migrazioni già esistenti in `server/migrations/` (si aggiungono solo file nuovi), accanto a quello dei file segreti creato in Fase 0
+- [ ] Affinare l'hook dei file segreti (`.claude/hooks/protect-secrets.mjs`): controllare i percorsi dei file a cui si accede, non il testo dei comandi (oggi blocca anche i comandi che citano quei nomi solo come testo, per esempio un `grep` di `import.meta.env` o uno script Python che modifica un documento)
 - [ ] Hook `PostToolUse` su file `.ts/.tsx` modificati: `eslint` sul solo file, con l'esito restituito all'agente
 - [ ] Hook di fine lavoro: `npm run typecheck:all` (veloce); i test completi restano alla CI e a `npm run check`
 - [ ] Permessi senza conferma per i comandi sicuri: `npm run lint|typecheck|typecheck:all|test:run|test:all|check`, `npx vitest run`, `git status|diff|log`

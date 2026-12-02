@@ -1,10 +1,13 @@
-// `npm run desktop:dev:online`: avvia l'app in sviluppo collegata al server su Cloudflare,
-// senza server locale. L'indirizzo è quello di .env.production (lo stesso dell'installer),
-// così è scritto in un solo posto.
+// `npm run desktop:dev:online`: avvia l'app in sviluppo collegata al server su Cloudflare, cioè ai DATI VERI,
+// senza server locale. L'indirizzo è quello di .env.production (lo stesso dell'installer), così è scritto in
+// un solo posto. Gli ID Discord sono quelli del server vero (predefiniti di src/config/appServerMode.ts):
+// eventuali VITE_* e DISCORD_* del terminale vengono tolti (localAppEnv.mjs).
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { buildOnlineAppEnv } from './localAppEnv.mjs';
 
 const projectDirectory = join(dirname(fileURLToPath(import.meta.url)), '..');
 const productionEnvPath = join(projectDirectory, '.env.production');
@@ -22,12 +25,11 @@ if (!onlineServerUrl) {
   process.exit(1);
 }
 
-console.log(`App collegata al server online: ${onlineServerUrl}\n`);
-// Vite legge anche le variabili VITE_* dell'ambiente: tauri dev le passa a `npm run dev`.
+console.log(`⚠ App collegata al server di PRODUZIONE (dati reali): ${onlineServerUrl}\n`);
 const appProcess = spawnSync('npx', ['tauri', 'dev'], {
   cwd: projectDirectory,
   stdio: 'inherit',
   shell: true,
-  env: { ...process.env, VITE_CREW_API_URL: onlineServerUrl },
+  env: buildOnlineAppEnv(process.env, onlineServerUrl),
 });
-process.exit(appProcess.status ?? 0);
+process.exit(appProcess.status ?? 1);
