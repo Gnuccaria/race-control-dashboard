@@ -2,6 +2,7 @@ import type { SavedCrew } from '@shared/crewRules';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { chooseLoadedOption, findMenuWithOption } from '@/test/chooseLoadedOption';
 import { renderApp } from '@/test/renderWithRouter';
 import { testCarId } from '@/test/testCars';
 import { deleteCrews, fetchCrew, fetchCrews, updateCrew } from './services/crewApi';
@@ -142,7 +143,7 @@ describe('Gestisci equipaggio: dettaglio', () => {
     await user.click(await screen.findByRole('button', { name: 'Modifica' }));
     // Senza auto il salvataggio non è possibile.
     expect(screen.getByRole('button', { name: 'Salva' })).toBeDisabled();
-    await user.selectOptions(screen.getByRole('combobox', { name: FIE_CAR }), 'Nissan');
+    await chooseLoadedOption(user, FIE_CAR, 'Nissan');
     await user.click(screen.getByRole('button', { name: 'Salva' }));
 
     expect(updateCrew).toHaveBeenCalledWith(1, {
@@ -155,7 +156,8 @@ describe('Gestisci equipaggio: dettaglio', () => {
     });
     expect(await screen.findByRole('status')).toHaveTextContent('Modifiche salvate.');
     expect(screen.getByRole('button', { name: 'Modifica' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: FIE_CAR })).toHaveDisplayValue('Nissan');
+    // Dopo il salvataggio il modulo si ricrea e le auto si ricaricano: si aspetta che il menu le abbia di nuovo.
+    expect(await findMenuWithOption(FIE_CAR, 'Nissan')).toHaveDisplayValue('Nissan');
   });
 
   it('in modifica il colore si cambia con lo stesso popup della creazione', async () => {
@@ -168,7 +170,7 @@ describe('Gestisci equipaggio: dettaglio', () => {
     const colorButton = await screen.findByRole('button', { name: /Colore #00A3E0/ });
     expect(colorButton).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Modifica' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: FIE_CAR }), 'Audi');
+    await chooseLoadedOption(user, FIE_CAR, 'Audi');
     await user.click(screen.getByRole('button', { name: /Colore #00A3E0/ }));
 
     const pickerDialog = screen.getByRole('dialog', { name: 'Scegli il colore' });
@@ -195,13 +197,13 @@ describe('Gestisci equipaggio: dettaglio', () => {
     expect(screen.getByRole('button', { name: 'Salva' })).toBeDisabled();
     // Un campionato aggiunto vuole la sua auto, scelta tra quelle di quel campionato; la X lo toglie.
     await user.selectOptions(screen.getByRole('combobox', { name: 'Aggiungi un campionato' }), JAPAN);
-    const japanCar = screen.getByRole('combobox', { name: `Auto nel ${JAPAN}` });
+    const japanCar = await findMenuWithOption(`Auto nel ${JAPAN}`, 'Nissan');
     expect(within(japanCar).getAllByRole('option').map((option) => option.textContent)).toEqual(['Seleziona un\'auto', 'Nissan']);
     await user.click(screen.getByRole('button', { name: `Togli ${JAPAN}` }));
     expect(screen.queryByRole('combobox', { name: `Auto nel ${JAPAN}` })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Aggiungi un campionato' }), FIE);
     expect(screen.getByRole('button', { name: 'Salva' })).toBeDisabled();
-    await user.selectOptions(screen.getByRole('combobox', { name: FIE_CAR }), 'Audi');
+    await chooseLoadedOption(user, FIE_CAR, 'Audi');
     expect(screen.getByRole('button', { name: 'Salva' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Scegli il colore' }));
@@ -217,7 +219,7 @@ describe('Gestisci equipaggio: dettaglio', () => {
     renderApp(`${LIST_PATH}/1`);
 
     await user.click(await screen.findByRole('button', { name: 'Modifica' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: FIE_CAR }), 'Audi');
+    await chooseLoadedOption(user, FIE_CAR, 'Audi');
     await user.click(screen.getByRole('button', { name: 'Salva' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Esiste già un equipaggio con questo numero.');

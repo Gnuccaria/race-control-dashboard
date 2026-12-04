@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchCrews } from '@/features/crews/services/crewApi';
 import { renderApp } from '@/test/renderWithRouter';
+import { chooseLoadedOption } from '@/test/chooseLoadedOption';
 import { chooseTrack } from '@/test/chooseTrack';
 import { testCarId } from '@/test/testCars';
 import { TEST_CHAMPIONSHIPS } from '@shared/testChampionships';
@@ -26,16 +27,8 @@ async function chooseTime(user: ReturnType<typeof userEvent.setup>, label: strin
 const LIST_PATH = '/campionati/gare';
 const CHAMPIONSHIP = 'Cool1 FIE Championship';
 
-/**
- * Sceglie il campionato nel form della gara. Il menu compare subito, ma le opzioni arrivano solo quando
- * fetchChampionships ha risposto e React ha ridisegnato: si aspetta l'opzione, non solo il menu. Senza questa
- * attesa, con il computer sotto carico, la scelta poteva arrivare prima delle opzioni («not found in options»).
- */
-async function chooseChampionship(user: ReturnType<typeof userEvent.setup>) {
-  const championshipSelect = await screen.findByRole('combobox', { name: 'Campionato' });
-  await within(championshipSelect).findByRole('option', { name: CHAMPIONSHIP });
-  await user.selectOptions(championshipSelect, CHAMPIONSHIP);
-}
+/** Sceglie il campionato nel form della gara, quando le opzioni sono arrivate dal server (vedi chooseLoadedOption). */
+const chooseChampionship = (user: ReturnType<typeof userEvent.setup>) => chooseLoadedOption(user, 'Campionato', CHAMPIONSHIP);
 
 /** Equipaggio con l'Audi nel campionato indicato (null = nessun campionato). */
 const crew = (id: number, name: string, number: number, championship: string | null = CHAMPIONSHIP, carId: number | null = testCarId('Audi')): SavedCrew => ({
