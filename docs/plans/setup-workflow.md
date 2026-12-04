@@ -93,9 +93,15 @@ Esito dell'analisi:
 - [x] Commit, push e PR
 
 #### PR C · Test instabile (anticipata dalla Fase 5)
-- [ ] Rendere stabile il test «mostra l'errore del server vicino al pulsante» (`src/features/race-results/RaceResults.test.tsx`, punto 24): capire la causa, non aumentare il timeout a caso
-- [ ] Verifica: `npm run check` verde, anche con più esecuzioni di fila
-- [ ] Commit, push e PR
+- [x] Rendere stabile il test «mostra l'errore del server vicino al pulsante» (`src/features/race-results/RaceResults.test.tsx`, punto 24): capire la causa, non aumentare il timeout a caso
+  - **causa**: il menu «Campionato» compare subito, vuoto; le opzioni arrivano quando `fetchChampionships` ha risposto e React ha ridisegnato. Il test aspettava solo il menu e sceglieva subito: sotto carico la scelta arrivava prima delle opzioni («Value "Cool1 FIE Championship" not found in options»). Non era un problema di timeout
+  - **correzione** (solo nel test): `chooseChampionship` aspetta l'opzione del campionato dentro il menu, poi la sceglie; usata nei cinque test di «Nuova gara» che avevano lo stesso schema. Nessun timeout cambiato
+- [x] Verifica:
+  - prova deterministica, con i campionati che arrivano dopo 200 ms: senza correzione il test fallisce con lo stesso errore, con la correzione passa
+  - suite completa della radice, 15 giri di fila con 4 processi che occupano le 4 CPU: il test corretto non è mai fallito (2 giri rossi per altri due test, vedi Fase 5); senza correzione, stessi 15 giri: il test non è fallito, l'errore è raro (prima della correzione era uscito 1 volta su 6 giri)
+  - prova a contrario mirata, 36 esecuzioni del gruppo «Nuova gara» (3 giri × 12 in contemporanea su 4 CPU): senza correzione «not found in options» 6 volte (3 in questo test, 3 in «blocca il salvataggio se un equipaggio non ha un'auto»), con la correzione 0
+  - `npm run check` verde
+- [x] Commit, push e PR
 
 #### Dopo le PR A e B
 - [ ] Sezione «Ambiente locale» in `CLAUDE.md` (Fase 4) con avvio, dati di esempio e note per il PC Windows di Niko (punto 23)
@@ -136,7 +142,10 @@ Parte quando Niko dice che server Discord e bot di prova sono pronti.
 
 ## Fase 5 · Rete di test di caratterizzazione
 Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna modifica al codice di produzione, salvo il test instabile.
-- Il test instabile «mostra l'errore del server vicino al pulsante» (punto 24) è anticipato nella PR C della Fase 3a
+- [x] Il test instabile «mostra l'errore del server vicino al pulsante» (punto 24): anticipato e risolto nella PR C della Fase 3a
+- [ ] Altri due test instabili sotto carico forte, trovati durante la PR C (cause diverse, da capire e correggere come quello):
+  - `src/features/crews/ManageCrews.test.tsx` › «Modifica rende i campi modificabili e Salva invia i dati controllati»: legge il menu dell'auto mentre mostra ancora «Caricamento delle auto…» (stessa famiglia: si aspetta la cosa sbagliata); 1 volta su 15 giri della suite
+  - `src/features/race-results/RaceResults.test.tsx` › «propone solo gli equipaggi del campionato, segnala i doppioni e salva»: supera i 15 s con la CPU satura (1 volta su 15 giri della suite, sia con sia senza la correzione della PR C; sempre con 12 esecuzioni in contemporanea su 4 CPU); è il test più lungo, da accorciare o dividere, non da allungare il timeout
 - [ ] Permessi degli endpoint: la tabella «endpoint → ruolo richiesto» verificata con un token per ruolo
 - [ ] Rotte del Worker: ogni prefisso servito dal Worker è in `run_worker_first` di `wrangler.jsonc`
 - [ ] Accesso al sito (`site/src/auth/siteAuthStore.ts`): sessione salvata, rinnovo, uscita forzata su `invalid-grant`
