@@ -19,7 +19,7 @@ In `CLAUDE.md` la guida si cita a parole («il workflow da seguire è in docs/wo
 ## Convenzioni
 
 1. **Lingua.** Rispondere sempre in italiano. Commenti in italiano; nomi di variabili, funzioni e costanti in inglese e parlanti.
-2. **Testi in 4 lingue.** Ogni testo visibile va in italiano, inglese, francese e tedesco in `src/i18n/messages/` (`it.ts`, `en.ts`, `fr.ts`, `de.ts`). `it.ts` definisce il tipo `Messages`: le altre lingue non compilano se manca un testo. In francese si usa lo spazio fine insecabile prima di `? ! : ;` (la regola di eslint lo permette).
+2. **Testi in 4 lingue.** Ogni testo visibile va in italiano, inglese, francese e tedesco in `src/i18n/messages/` (`it.ts`, `en.ts`, `fr.ts`, `de.ts`). `it.ts` definisce il tipo `Messages`: le altre lingue non compilano se manca un testo. In francese si usa lo spazio fine insecabile prima di `? ! : ;` (la regola di eslint lo permette). **Eccezione: le etichette di sviluppo** (per ora «SERVER LOCALE» e «PRODUZIONE · dati reali», `src/app/ServerModeBadge/`): i testi in 4 lingue stanno nel componente e non nei cataloghi, perché il componente si carica solo con `import.meta.env.DEV` e così i testi non finiscono nell'installer.
 3. **Regole in `shared/`.** Ogni regola (convalide, calcoli) sta in `shared/` e il server la ricontrolla sempre: l'app può essere manomessa, il server no.
 4. **Migrazioni.** Ogni modifica allo schema del database ha una migrazione numerata nuova in `server/migrations/00NN_descrizione.sql`. Le migrazioni già applicate non si modificano mai.
 5. **Endpoint nuovi** (dettaglio per la skill `/nuovo-endpoint`):
@@ -53,7 +53,7 @@ In `CLAUDE.md` la guida si cita a parole («il workflow da seguire è in docs/wo
 
 ## Comandi
 
-14. **Test.** `npm test` parte in modalità watch: un agente deve usare `npm run test:run` o `npx vitest run`. I test del server si lanciano dalla cartella `server` e usano `node:sqlite` in memoria. I test di `shared/` girano solo con quelli del server, in Node (deciso nella Fase 2). **Per eseguire tutti i test usare `npm run test:all` o `npm run check`** (lint, `typecheck:all`, `test:all`): `npm run test:run` dalla radice non esegue più i test di `shared/`.
+14. **Test.** `npm test` parte in modalità watch: un agente deve usare `npm run test:run` o `npx vitest run`. I test del server si lanciano dalla cartella `server` e usano `node:sqlite` in memoria. I test di `shared/` girano solo con quelli del server, in Node (deciso nella Fase 2). **Per eseguire tutti i test usare `npm run test:all` o `npm run check`** (lint, `typecheck:all`, `test:all`): `npm run test:run` dalla radice non esegue più i test di `shared/`. **Ricerca nel codice**: usare lo strumento di ricerca o `rg`, non `grep -r`. `rg` salta i file esclusi da git (come `.env.production` e `server/.dev.vars`); `grep -r` li leggerebbe, e l'hook dei file segreti non lo ferma perché il comando non nomina quei file.
 15. **Build dell'app.** Richiede `.env.production` con `VITE_CREW_API_URL`; senza, `vite.config.ts` si ferma apposta.
 16. **Rilascio** (skill `/rilascio`):
     - versione in `package.json` e `package-lock.json`; `src-tauri/tauri.conf.json` la legge da `package.json`;
