@@ -1,8 +1,14 @@
+> **Superato da CLAUDE.md e docs/: non aggiornare questo file.** Archiviato nella Fase 4 (4/12/2026); ogni punto è stato portato nella destinazione indicata nella tabella qui sotto.
+
 # Conoscenze approvate (da usare nella Fase 4)
 
 Cose che si sapevano del progetto ma non erano scritte da nessuna parte. Niko le ha approvate il 2/12/2026, con la destinazione decisa per ognuna. La Fase 4 di `docs/plans/setup-workflow.md` le porta nei file indicati; dopo, questo file si può cancellare.
 
 ## Dove va ogni punto
+
+Destinazioni effettive dopo la Fase 4: punti 1–8, 11, 13–15, 18–24 e 26 in `CLAUDE.md` (il 5 per intero, il 24 come regola sui test); 9, 10 e 12 in `docs/architettura.md` (con le note di `docs/decisioni/`); 16 e 17 in `docs/rilascio.md`, che userà la skill `/rilascio`; 25 chiuso nel backlog (script riusati nella Fase 3a); 27 nel backlog.
+
+Tabella decisa il 2/12/2026:
 
 | Destinazione | Punti |
 | --- | --- |

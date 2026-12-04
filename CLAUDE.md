@@ -1,0 +1,82 @@
+# Race Control Dashboard
+Strumenti per le gare endurance a lobby di una lega Gran Turismo: app desktop per Organizzazione, Direzione Gara e Commissari Sportivi, e sito pubblico dei risultati dove i piloti mandano ticket e proteste.
+
+Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in docs/workflow-agentico.md; il piano di adozione in corso è in docs/plans/setup-workflow.md.
+
+## Stack e componenti
+- App desktop: Tauri 2 + React 19 (React Compiler, Vite 8), in `src/` e `src-tauri/`.
+- Sito pubblico: React in `site/`, servito dallo stesso Worker Cloudflare del server.
+- Server: Cloudflare Worker in `server/`; dati su D1 (SQLite), video delle proteste su R2 (cancellati dopo 30 giorni), traduzioni delle penalità con Workers AI.
+- Accesso: due applicazioni Discord (app e sito), PKCE senza client secret; il server accetta solo i token della propria applicazione e legge i ruoli con un bot.
+- Dettaglio di componenti, accesso e ID delle applicazioni: docs/architettura.md. Decisioni già prese: docs/decisioni/.
+
+## Comandi
+- Installare: `npm ci` e `npm ci --prefix server`
+- Tutti i controlli (lint, typecheck, test di tutto): `npm run check`
+- Solo i test: `npm run test:all`. Solo i tipi: `npm run typecheck:all`. Solo il lint: `npm run lint`
+- Un file di test dell'app o del sito: `npx vitest run <percorso>`
+- Un file di test del server o di `shared/`: `cd server && npx vitest run <percorso>`
+- Mai `npm test` (resta in watch). `npm run test:run` dalla radice non esegue i test di `shared/`: per tutto usare `test:all` o `check`.
+- Build dell'app: richiede `.env.production` con `VITE_CREW_API_URL`; senza, `vite.config.ts` si ferma apposta.
+- Ricerca nel codice: lo strumento di ricerca o `rg`, mai `grep -r` (leggerebbe `.env.production` e `server/.dev.vars`, che `rg` salta perché esclusi da git).
+
+## Ambiente locale
+- `npm run server:dev`: migrazioni sul D1 locale e `wrangler dev` su `http://127.0.0.1:8787` (configurazione `server/wrangler.local.jsonc`, senza Workers AI né R2 remoto).
+- `npm run seed:local`: dati di esempio nel D1 locale (campionato, 6 equipaggi, gare concluse e in programma, un ticket). Rifiuta `--remote`, `--env`, `--config`, `--preview`.
+- `npm run desktop:dev:local`: app sul server locale, etichetta «SERVER LOCALE». Legge da `server/.dev.vars` solo le chiavi degli ID di prova; se mancano si ferma.
+- `npm run desktop:dev:online`: app sul server **online, dati veri**, etichetta rossa «PRODUZIONE · dati reali». `npm run desktop:dev` da solo ricorda i due comandi ed esce.
+- `npm run site:dev:local`: sito su `localhost:5174` con proxy verso il server locale (`LOCAL_SERVER_URL` per cambiarlo).
+- Discord in locale: applicazioni vere, bot e server Discord di prova; il token del bot di prova sta in `server/.dev.vars`, che non si legge mai. Modello delle chiavi: `server/.dev.vars.example`.
+- Nel container cloud la parte Rust non compila (mancano GTK/WebKit): le prove di Tauri le fa Niko sul suo PC.
+- PC Windows di Niko: cargo fallisce con `CRYPT_E_NO_REVOCATION_CHECK` se manca `check-revoke = false` in `%USERPROFILE%\.cargo\config.toml`; meglio tenere il progetto fuori da OneDrive.
+
+## Struttura
+- `src/features/<nome>/{components,hooks,model,services}`: una cartella per funzionalità dell'app.
+- `src/components`, `src/hooks`: parti generiche dell'app (`ServerQueryStatus`, `useSelectionDelete`, `SourceRefreshPanel`, `CatalogTable`, `MissingValue`). Cercale prima di scriverne di nuove.
+- `src/i18n/messages/`: testi in 4 lingue. `src/services/serverApi.ts`: chiamate al server e codici d'errore.
+- `shared/`: regole comuni ad app e server (convalide, calcoli); controlli di base in `shared/valueRules.ts` (`fieldsOf`, `isPositiveInteger`, `normalizeSpaces`).
+- `server/src/app.ts`: rotte; `server/src/auth/`: accesso e ruoli; `server/migrations/`: schema del database; `server/test/`: test dell'API (SQLite in memoria con `node:sqlite`, Discord simulato).
+- `site/src/`: sito pubblico. `src-tauri/`: parte Rust (ritorno OAuth, portachiavi).
+- `scripts/`: avvio in locale (server, app, sito). `docs/`: architettura, decisioni, spec, piani.
+
+## Convenzioni
+- Rispondere sempre in italiano. Commenti in italiano; nomi di variabili, funzioni e costanti in inglese e parlanti.
+- Ogni testo visibile va in italiano, inglese, francese e tedesco in `src/i18n/messages/` (`it.ts` definisce il tipo `Messages`). In francese spazio fine insecabile prima di `? ! : ;`.
+  - Eccezione: le etichette di sviluppo (`src/app/ServerModeBadge/`) tengono i testi nel componente, che si carica solo con `import.meta.env.DEV`, così non finiscono nell'installer.
+- Ogni regola (convalida, calcolo) sta in `shared/` e il server la ricontrolla sempre: l'app può essere manomessa, il server no.
+- La penalità dei cambi pilota la calcola sempre il server (coefficiente 2,5, margine 2 s); quella mandata dall'app non conta.
+- Date e orari di gare, qualifiche e proteste sono in ora italiana (`shared/raceSchedule.ts`). La sessione di una protesta (qualifiche o gara) si deduce dall'orario di invio.
+- L'equipaggio di chi scrive dal sito si riconosce dal ruolo Discord collegato nella scheda dell'equipaggio; se manca, dal nome del ruolo «#N …».
+- Schema del database: sempre una migrazione nuova `server/migrations/00NN_descrizione.sql` (numero successivo). Le migrazioni esistenti non si modificano mai.
+- Endpoint nuovo: rotta in `server/src/app.ts`, `withAccess(checkMembership, ruolo, gestore)` (`server/src/auth/authorizeRequest.ts`) per l'app oppure `authorizeSiteMember` per il sito, codice d'errore nuovo sia in `ERROR_KIND_BY_SERVER_CODE` sia in `messages.serverErrors` (4 lingue), test in `server/test/`. Vedi anche le trappole qui sotto.
+- Il README è il manuale per gli utenti: va aggiornato a ogni funzionalità visibile.
+
+## Trappole note
+- Un nuovo prefisso di endpoint va aggiunto a `run_worker_first` in `server/wrangler.jsonc`, altrimenti risponde la pagina del sito (lo controlla `server/test/workerRoutes.test.ts`).
+- `readJsonBody` accetta al massimo 2 KB: per corpi più grandi serve un limite apposito (`MAX_*_BODY_BYTES`).
+- Un server nuovo chiamato dall'app va aggiunto alla capability HTTP di Tauri (`src-tauri/capabilities/default.json`).
+- Per i server locali `127.0.0.1`, mai `localhost`: su Windows `localhost` può risolvere in IPv6.
+- `desktop:dev:online` lavora sui dati veri: per sviluppare usare `desktop:dev:local`.
+
+## Regole di lavoro
+- Prima di modificare codice leggi i file coinvolti; per i task non banali proponi un piano e aspetta conferma.
+- Non dichiarare che qualcosa funziona prima che `npm run check` sia verde (e la build, se il cambiamento la tocca).
+- Non modificare i test esistenti per farli passare: se un test sembra sbagliato, segnalalo.
+- Nei test aspetta il dato che serve (l'opzione, il valore caricato), non solo il controllo che lo conterrà: per i menu `src/test/chooseLoadedOption.ts`. Non alzare i timeout.
+- Niente dipendenze nuove senza chiedere. Niente modifiche fuori dall'ambito del task: annotale come suggerimenti.
+- Lavori decisi ma non pianificati: `docs/plans/backlog.md`. Funzionalità nuove: spec in `docs/specs/` (modello `docs/specs/_template.md`), piano in `docs/plans/`.
+
+## Git
+- Lavora solo sul branch `claude/*` della sessione, creato da `main` aggiornato. Su quel branch puoi fare commit e push senza chiedere: l'ambiente cloud è temporaneo e il lavoro non deve andare perso.
+- `main` non si tocca mai: si aggiorna solo con una Pull Request, e anche Niko unisce solo tramite PR. Push su `main` e push forzati sono vietati (permessi, hook `.claude/hooks/protect-main-branch.mjs` e protezione «Protezione main» su GitHub).
+- Chiedono sempre conferma: tag e push di tag, `npm run deploy`, `wrangler deploy`, comandi `--remote`, `wrangler secret`.
+- Se le regole di permesso non distinguono il branch di un comando, dillo prima di procedere.
+- Commit piccoli, uno per task verificato; messaggi in italiano, che dicano il perché.
+- A fine lavoro: push sul tuo branch e PR verso main con gh, con descrizione (cosa cambia, come è verificato, cosa deve provare Niko). Mai il merge.
+  - Titolo della PR in italiano. Nelle sessioni cloud `gh pr` non funziona (GraphQL bloccato): usa `gh api repos/Gnuccaria/race-control-dashboard/pulls`.
+- Rilascio e deploy solo su richiesta esplicita di Niko; procedura in docs/rilascio.md.
+
+## Sicurezza e privacy
+- Mai leggere, mostrare o modificare `.env*`, `.dev.vars*` e `*.key` (tranne gli `.example`): li bloccano permessi e hook, non cercare altre strade.
+- L'email di Niko non va mai in richieste esterne. Nessun segreto nel codice, nei log o nei documenti.
+- Le variabili `VITE_*` finiscono nell'app compilata: mai un segreto in una `VITE_*`.
