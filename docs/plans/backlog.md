@@ -7,6 +7,10 @@ Lavori decisi ma non ancora pianificati. Quando uno parte, diventa una spec in `
 - [ ] **Togliere il binding R2 remoto da `server/wrangler.jsonc`** (`race_control_protest_videos`, `remote: true`): nel codice non è usato (i video passano da `PROTEST_VIDEOS`). Prima controllare con `git log` perché è stato aggiunto: risulta già nel primo commit (`8872b07`, 16/11/2026), quindi probabilmente creato dalla dashboard di Cloudflare. Task separato, con verifica che upload e lettura dei video funzionino ancora online.
 - [ ] **Worker di prova su Cloudflare**, con un suo database D1 e un suo bucket R2, per provare online senza toccare i dati veri.
 
+## Test
+- [ ] **Test lenti di RaceResults e Championships** (dalla Fase 5): `src/features/race-results/RaceResults.test.tsx` › «propone solo gli equipaggi del campionato, segnala i doppioni e salva» (7–8,5 s senza carico, oltre i 15 s con la CPU satura: 1 volta su 15 giri) e `src/features/championships/Championships.test.tsx` › «nome, durate con lo stint (fino a tre)…» (9,1 s). Accorciarli o dividerli, non alzare il timeout.
+- [ ] **Test del controllo «si apre solo l'indirizzo di Discord»** (dalla Fase 5, PR 3): oggi il controllo del prefisso `https://discord.com/oauth2/authorize?` sta dentro il comando Tauri `authorize_in_browser`, che richiede una finestra, e non si prova senza rifattorizzare. Spostarlo in una funzione a sé e provarla con `cargo test`.
+
 ## Avanzi da pulire (punto 25)
 - [x] Script non usati in `scripts/` (`prepareLocalServer.mjs`, `ensureSiteBuild.mjs`, `startOnlineApp.mjs`): riusati nella Fase 3a (`server:dev`, `seed:local`, `desktop:dev:online`), nessuno da cancellare.
 

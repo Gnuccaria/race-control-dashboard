@@ -153,15 +153,31 @@ Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna
     - **causa**: il modulo dell'equipaggio ha `key={editing.formKey}` e si ricrea entrando in «Modifica» e dopo il salvataggio; ogni volta il menu dell'auto ricomincia da «Caricamento delle auto…» finché `fetchCars` non risponde. Il test sceglieva l'auto e, dopo il salvataggio, leggeva il menu senza aspettare le opzioni
     - **correzione** (solo nel test): `chooseLoadedOption` per le quattro scelte dell'auto, `findMenuWithOption` per il controllo dopo il salvataggio e per l'elenco delle auto del campionato giapponese
     - **verifica**, con le auto che arrivano dopo 200 ms: senza correzione fallisce («Value "Nissan" not found in options»); con la correzione passa; con la sola correzione della scelta e il vecchio controllo dopo il salvataggio fallisce come nei giri sotto carico (`toHaveDisplayValue`: «Caricamento delle auto…»), quindi servono entrambe le attese
-  - [ ] `src/features/race-results/RaceResults.test.tsx` › «propone solo gli equipaggi del campionato, segnala i doppioni e salva»: supera i 15 s con la CPU satura (1 volta su 15 giri della suite, sia con sia senza la correzione della PR C; sempre con 12 esecuzioni in contemporanea su 4 CPU); è il test più lungo, da accorciare o dividere, non da allungare il timeout
+  - [x] Spostato nel backlog («Test lenti di RaceResults e Championships»), fuori dalla Fase 5 per decisione di Niko. `src/features/race-results/RaceResults.test.tsx` › «propone solo gli equipaggi del campionato, segnala i doppioni e salva»: supera i 15 s con la CPU satura (1 volta su 15 giri della suite, sia con sia senza la correzione della PR C; sempre con 12 esecuzioni in contemporanea su 4 CPU); è il test più lungo, da accorciare o dividere, non da allungare il timeout
     - **durata senza carico** (container cloud, 4 CPU): 7,3 / 7,5 / 8,5 s nella suite completa, 7,8 / 7,1 / 7,5 s con il file da solo, cioè circa metà del limite di 15 s. Nella suite c'è anche un test più lento, in `src/features/championships/Championships.test.tsx` («nome, durate con lo stint (fino a tre)…», 9,1 s): da guardare insieme
-- [ ] Permessi degli endpoint: la tabella «endpoint → ruolo richiesto» verificata con un token per ruolo
-- [ ] Rotte del Worker: ogni prefisso servito dal Worker è in `run_worker_first` di `wrangler.jsonc`
-- [ ] Accesso al sito (`site/src/auth/siteAuthStore.ts`): sessione salvata, rinnovo, uscita forzata su `invalid-grant`
-- [ ] Endpoint pubblici delle gare (`/public/races`, `/public/races/:id`): forma della risposta e penalità totali
-- [ ] Lato Rust (`src-tauri`): lettura del ritorno OAuth (`state`, codice, errore) con `cargo test`
-- [ ] Verifica: `npm run check` verde; i test nuovi falliscono se si introduce volutamente un errore (prova a mano)
-- [ ] Commit e push
+Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale; un comportamento sospetto non si corregge ma si segnala e va nel backlog come task separato. Il lavoro si divide in tre PR.
+
+### PR 1 · Server (container)
+- [x] Catalogo delle rotte `server/test/support/routeCatalog.ts`: tabella «metodo + percorso → ruolo» (`organization`, `raceControl`, `stewards`, `any`, `site`) ed elenco esplicito delle rotte pubbliche; dati di esempio di `seed:local` in `server/test/support/seededEnv.ts`
+- [x] Permessi degli endpoint (`server/test/accessMatrix.test.ts`): per ogni rotta dell'app senza token, token non valido, senza ruolo, un token per ruolo e token del sito; Discord non raggiungibile → 503; per ogni rotta del sito senza token, token dell'app, non membro, membro; le rotte pubbliche rispondono senza accesso
+- [x] Completezza: ogni percorso possibile di `app.ts` (percorsi scritti per intero, risorse ed espressioni regolari espanse) provato con tutti i metodi; ogni rotta che risponde deve stare nella tabella o tra le pubbliche, e ogni voce del catalogo deve esistere. Con un costrutto nuovo nelle espressioni regolari il test si ferma invece di saltarlo
+- [x] Rotte del Worker (`server/test/workerRoutesMatrix.test.ts`): elenco attuale di `run_worker_first`, ogni percorso di `app.ts` e della matrice passa dal Worker, le pagine del sito restano al sito
+- [x] Endpoint pubblici delle gare (`server/test/publicRacesApi.test.ts`): elenco dei campi **ammessi** (un campo in più o in meno fa fallire il test) per gara, classifica, qualifiche e meteo; ordine, intestazioni, 404/405; `penaltyMs` = penalità a tempo + cambi pilota, `null` se zero, reprimende e griglia escluse, nessuna mescolanza tra gare
+- [x] Prova a contrario (a mano, nulla nel commit): ruolo cambiato in `createRace` (organization → any), `reviewProtest` (stewards → raceControl), `saveWeather` (raceControl → any); rotta finta senza protezione scritta per intero, come risorsa e come ramo di un'espressione regolare; `/protests*` tolto da `run_worker_first`; campo in più nell'elenco pubblico; `penaltyMs` a 0 invece di `null`. Ogni volta il test fallisce
+- [x] Comportamenti sospetti trovati: nessuno nuovo; confermati quelli già nel backlog (punti 5, 6, 10 dell'analisi di sicurezza)
+- [x] Verifica: `npm run check` verde
+- [x] Commit, push e PR
+
+### PR 2 · Sito (container)
+- [ ] Accesso al sito (`site/src/auth/siteAuthStore.test.ts`): sessione salvata, rinnovo, uscita forzata su `invalid-grant`, nuovi tentativi, pagina di ritorno (`state`, `access_denied`, `returnTo` esterno), uscita con revoca
+- [ ] Verifica: `npm run check` verde; prova a contrario
+- [ ] Commit, push e PR
+
+### PR 3 · Rust (dopo la Fase 6, quando la CI esegue `cargo test`)
+- [ ] Ritorno OAuth (`src-tauri/src/discord_oauth_redirect.rs`, modulo `#[cfg(test)]` in fondo al file, approvato da Niko): il percorso di ritorno passa invariato al frontend con `code`, `state` o `error` (in Rust non si leggono: li legge il codice TypeScript); altri percorsi → 404 e l'attesa continua; richiesta malformata ignorata; pagina finale con l'HTML reso innocuo
+- [ ] Il controllo «si apre solo l'indirizzo di Discord» è nel backlog: richiede di rifattorizzare il comando Tauri
+- [ ] Verifica: `cargo test` verde in CI; prova a contrario
+- [ ] Commit, push e PR
 
 ## Fase 6 · CI su GitHub Actions
 - [ ] Workflow `ci.yml` su **ogni push** e su **ogni Pull Request verso `main`**: `npm ci` (radice e `server`), `npm run check`, build del sito, `cargo test` (Linux)
