@@ -26,6 +26,17 @@ async function chooseTime(user: ReturnType<typeof userEvent.setup>, label: strin
 const LIST_PATH = '/campionati/gare';
 const CHAMPIONSHIP = 'Cool1 FIE Championship';
 
+/**
+ * Sceglie il campionato nel form della gara. Il menu compare subito, ma le opzioni arrivano solo quando
+ * fetchChampionships ha risposto e React ha ridisegnato: si aspetta l'opzione, non solo il menu. Senza questa
+ * attesa, con il computer sotto carico, la scelta poteva arrivare prima delle opzioni («not found in options»).
+ */
+async function chooseChampionship(user: ReturnType<typeof userEvent.setup>) {
+  const championshipSelect = await screen.findByRole('combobox', { name: 'Campionato' });
+  await within(championshipSelect).findByRole('option', { name: CHAMPIONSHIP });
+  await user.selectOptions(championshipSelect, CHAMPIONSHIP);
+}
+
 /** Equipaggio con l'Audi nel campionato indicato (null = nessun campionato). */
 const crew = (id: number, name: string, number: number, championship: string | null = CHAMPIONSHIP, carId: number | null = testCarId('Audi')): SavedCrew => ({
   id,
@@ -136,7 +147,7 @@ describe('Nuova gara', () => {
     await user.type(screen.getByRole('textbox', { name: 'Nome della gara' }), '6 Ore di Alsazia');
     // La durata c'è sempre, ma resta disattivata finché non si sceglie il campionato.
     expect(screen.getByRole('combobox', { name: 'Durata' })).toBeDisabled();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Campionato' }), CHAMPIONSHIP);
+    await chooseChampionship(user);
     // Nel Cool1 FIE Championship la durata è obbligatoria, tra 6 e 12 ore.
     expect(screen.getByRole('combobox', { name: 'Durata' })).toBeEnabled();
     expect(within(screen.getByRole('combobox', { name: 'Durata' })).getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -276,7 +287,7 @@ describe('Nuova gara', () => {
     const user = userEvent.setup();
     renderApp(`${LIST_PATH}/nuova`);
 
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Campionato' }), CHAMPIONSHIP);
+    await chooseChampionship(user);
     await user.click(screen.getByRole('tab', { name: 'Gara' }));
     await pickCrew(user, 1, 'Senza Auto');
     expect(resultRow(1)).toHaveTextContent('Senza auto');
@@ -296,7 +307,7 @@ describe('Nuova gara', () => {
     });
     const user = userEvent.setup();
     renderApp(`${LIST_PATH}/nuova`);
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Campionato' }), CHAMPIONSHIP);
+    await chooseChampionship(user);
     await user.type(screen.getByLabelText('Data di inizio'), '2026-11-08');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Durata' }), '6 ore');
     expect(screen.getByRole('combobox', { name: 'Ora di inizio: Ore' })).toHaveValue('21');
@@ -322,7 +333,7 @@ describe('Nuova gara', () => {
     vi.mocked(createRace).mockResolvedValue({ isSuccess: false, errorKind: 'duplicate-race-round' });
     const user = userEvent.setup();
     renderApp(`${LIST_PATH}/nuova`);
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Campionato' }), CHAMPIONSHIP);
+    await chooseChampionship(user);
     await user.selectOptions(screen.getByRole('combobox', { name: 'Durata' }), '6 ore');
     await user.type(screen.getByRole('textbox', { name: 'Round' }), '1');
     await user.type(screen.getByLabelText('Data di inizio'), '2099-01-01');
@@ -368,7 +379,7 @@ describe('Nuova gara', () => {
     const user = userEvent.setup();
     renderApp(`${LIST_PATH}/nuova`);
 
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Campionato' }), CHAMPIONSHIP);
+    await chooseChampionship(user);
     await user.selectOptions(screen.getByRole('combobox', { name: 'Durata' }), '6 ore');
     await user.type(screen.getByRole('textbox', { name: 'Round' }), '1');
     await user.type(screen.getByLabelText('Data di inizio'), '2099-01-01');
