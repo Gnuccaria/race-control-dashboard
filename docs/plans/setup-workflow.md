@@ -93,9 +93,16 @@ Esito dell'analisi:
 - [x] Commit, push e PR
 
 #### PR C · Test instabile (anticipata dalla Fase 5)
-- [ ] Rendere stabile il test «mostra l'errore del server vicino al pulsante» (`src/features/race-results/RaceResults.test.tsx`, punto 24): capire la causa, non aumentare il timeout a caso
-- [ ] Verifica: `npm run check` verde, anche con più esecuzioni di fila
-- [ ] Commit, push e PR
+- [x] Rendere stabile il test «mostra l'errore del server vicino al pulsante» (`src/features/race-results/RaceResults.test.tsx`, punto 24): capire la causa, non aumentare il timeout a caso
+  - **causa**: il menu «Campionato» compare subito, vuoto; le opzioni arrivano quando `fetchChampionships` ha risposto e React ha ridisegnato. Il test aspettava solo il menu e sceglieva subito: sotto carico la scelta arrivava prima delle opzioni («Value "Cool1 FIE Championship" not found in options»). Non era un problema di timeout
+  - **correzione** (solo nei test): funzione comune `src/test/chooseLoadedOption.ts` (`findMenuWithOption`, `chooseLoadedOption`), che aspetta l'opzione dentro il menu e solo dopo la sceglie o la controlla; `chooseChampionship` la usa nei cinque test di «Nuova gara» che avevano lo stesso schema. Nessun timeout cambiato
+  - nella stessa PR anche `src/features/crews/ManageCrews.test.tsx` (vedi Fase 5): stessa causa per il menu dell'auto
+- [x] Verifica:
+  - prova deterministica, con i campionati che arrivano dopo 200 ms: senza correzione il test fallisce con lo stesso errore, con la correzione passa
+  - suite completa della radice, 15 giri di fila con 4 processi che occupano le 4 CPU: il test corretto non è mai fallito (2 giri rossi per altri due test, vedi Fase 5); senza correzione, stessi 15 giri: il test non è fallito, l'errore è raro (prima della correzione era uscito 1 volta su 6 giri)
+  - prova a contrario mirata, 36 esecuzioni del gruppo «Nuova gara» (3 giri × 12 in contemporanea su 4 CPU): senza correzione «not found in options» 6 volte (3 in questo test, 3 in «blocca il salvataggio se un equipaggio non ha un'auto»), con la correzione 0
+  - `npm run check` verde
+- [x] Commit, push e PR
 
 #### Dopo le PR A e B
 - [ ] Sezione «Ambiente locale» in `CLAUDE.md` (Fase 4) con avvio, dati di esempio e note per il PC Windows di Niko (punto 23)
@@ -136,7 +143,14 @@ Parte quando Niko dice che server Discord e bot di prova sono pronti.
 
 ## Fase 5 · Rete di test di caratterizzazione
 Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna modifica al codice di produzione, salvo il test instabile.
-- Il test instabile «mostra l'errore del server vicino al pulsante» (punto 24) è anticipato nella PR C della Fase 3a
+- [x] Il test instabile «mostra l'errore del server vicino al pulsante» (punto 24): anticipato e risolto nella PR C della Fase 3a
+- Altri due test instabili sotto carico forte, trovati durante la PR C:
+  - [x] `src/features/crews/ManageCrews.test.tsx` › «Modifica rende i campi modificabili e Salva invia i dati controllati» (1 volta su 15 giri della suite sotto carico): **risolto nella PR C**
+    - **causa**: il modulo dell'equipaggio ha `key={editing.formKey}` e si ricrea entrando in «Modifica» e dopo il salvataggio; ogni volta il menu dell'auto ricomincia da «Caricamento delle auto…» finché `fetchCars` non risponde. Il test sceglieva l'auto e, dopo il salvataggio, leggeva il menu senza aspettare le opzioni
+    - **correzione** (solo nel test): `chooseLoadedOption` per le quattro scelte dell'auto, `findMenuWithOption` per il controllo dopo il salvataggio e per l'elenco delle auto del campionato giapponese
+    - **verifica**, con le auto che arrivano dopo 200 ms: senza correzione fallisce («Value "Nissan" not found in options»); con la correzione passa; con la sola correzione della scelta e il vecchio controllo dopo il salvataggio fallisce come nei giri sotto carico (`toHaveDisplayValue`: «Caricamento delle auto…»), quindi servono entrambe le attese
+  - [ ] `src/features/race-results/RaceResults.test.tsx` › «propone solo gli equipaggi del campionato, segnala i doppioni e salva»: supera i 15 s con la CPU satura (1 volta su 15 giri della suite, sia con sia senza la correzione della PR C; sempre con 12 esecuzioni in contemporanea su 4 CPU); è il test più lungo, da accorciare o dividere, non da allungare il timeout
+    - **durata senza carico** (container cloud, 4 CPU): 7,3 / 7,5 / 8,5 s nella suite completa, 7,8 / 7,1 / 7,5 s con il file da solo, cioè circa metà del limite di 15 s. Nella suite c'è anche un test più lento, in `src/features/championships/Championships.test.tsx` («nome, durate con lo stint (fino a tre)…», 9,1 s): da guardare insieme
 - [ ] Permessi degli endpoint: la tabella «endpoint → ruolo richiesto» verificata con un token per ruolo
 - [ ] Rotte del Worker: ogni prefisso servito dal Worker è in `run_worker_first` di `wrangler.jsonc`
 - [ ] Accesso al sito (`site/src/auth/siteAuthStore.ts`): sessione salvata, rinnovo, uscita forzata su `invalid-grant`
