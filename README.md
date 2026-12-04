@@ -146,6 +146,8 @@ Dopo, vanno ricreati vetture (Gestisci vetture → Aggiorna dati), tracciati (Ge
 
 ## Installazione e pubblicazione
 
+Per chi lavora sul codice: comandi, convenzioni e ambiente locale in `CLAUDE.md`; architettura in `docs/architettura.md`; decisioni in `docs/decisioni/`; procedura completa di rilascio e pubblicazione in `docs/rilascio.md`.
+
 Servono Node ≥ 22.22 e, per l'app desktop, Rust (https://rustup.rs) con gli strumenti di compilazione del sistema.
 
 App desktop, dalla cartella principale (l'indirizzo del server va in `.env.production`, alla voce `VITE_CREW_API_URL`):
@@ -179,13 +181,10 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-Controlli prima di pubblicare, dalla cartella principale e poi dalla cartella `server`:
+Controlli prima di pubblicare, dalla cartella principale (lint, tipi e test di app, sito, server e `shared/`):
 
 ```bash
-npm run typecheck && npm run lint && npx vitest run
-```
-```bash
-npm run typecheck && npx vitest run
+npm run check
 ```
 
 ### Rilasciare una nuova versione dell'app (Windows, con aggiornamento automatico)

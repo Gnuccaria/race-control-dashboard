@@ -1,6 +1,6 @@
 # Piano: adozione del workflow agentico
 
-Riferimento: `docs/workflow-agentico.md`. Lavori non pianificati: `docs/plans/backlog.md`.
+Riferimento: `docs/workflow-agentico.md`. Lavori non pianificati: `docs/plans/backlog.md`. Dalla Fase 4 le regole valide sempre sono in `CLAUDE.md` e `docs/`.
 Regola del piano: ogni fase si chiude con i controlli verdi (dalla Fase 2 basta `npm run check`) e un commit; dopo ogni fase app, sito e server funzionano come prima.
 Niko usa Claude Code solo dal browser (sessioni cloud), mai in locale: hook e impostazioni di `.claude/` devono funzionare nel container cloud (Linux). L'app e il sito in locale li avvia Niko sul suo PC.
 
@@ -105,8 +105,8 @@ Esito dell'analisi:
 - [x] Commit, push e PR
 
 #### Dopo le PR A e B
-- [ ] Sezione «Ambiente locale» in `CLAUDE.md` (Fase 4) con avvio, dati di esempio e note per il PC Windows di Niko (punto 23)
-- [ ] Se alla fine della Fase 3 uno degli script in `scripts/` non serve più, cancellarlo
+- [x] Sezione «Ambiente locale» in `CLAUDE.md` (Fase 4) con avvio, dati di esempio e note per il PC Windows di Niko (punto 23)
+- [x] Se alla fine della Fase 3 uno degli script in `scripts/` non serve più, cancellarlo: tutti usati da `package.json`, nessuno da cancellare
 
 ### Fase 3b · Prova completa con il server e il bot di prova
 Parte quando Niko dice che server Discord e bot di prova sono pronti.
@@ -127,19 +127,23 @@ Parte quando Niko dice che server Discord e bot di prova sono pronti.
 | Mappe dei tracciati e YouTube | Caricati dal browser, nessuna alternativa necessaria |
 
 ## Fase 4 · CLAUDE.md e docs/
-- [ ] `CLAUDE.md` (< 200 righe), con dentro:
-  - [ ] punti 1–8 in forma breve; 11, 13, 14, 15, 18–22, 26
-  - [ ] una riga di riassunto per 9 (architettura) e 10 (accesso), con rimando a `docs/architettura.md`
-  - [ ] sezione «Ambiente locale» con il punto 23 e i comandi della Fase 3
-  - [ ] le regole git di questo piano (solo il proprio branch, mai `main`)
-  - [ ] la guida citata a parole («il workflow da seguire è in docs/workflow-agentico.md»), senza import `@`
-- [ ] `docs/architettura.md`: dettaglio di 9 e 10, con gli ID delle applicazioni Discord
-- [ ] `docs/decisioni/`: una nota per decisione già presa (regole in `shared/`; Cloudflare Workers + D1; due applicazioni Discord e controllo dell'applicazione del token; PKCE + portachiavi nell'app; ora italiana; fonti esterne con anteprima; aggiornamento automatico firmato)
-- [ ] `docs/specs/_template.md` (template della guida)
-- [ ] `docs/plans/backlog.md`: tenerlo aggiornato (già creato)
-- [ ] Il README resta il manuale per gli utenti; la parte tecnica rimanda a `CLAUDE.md` e `docs/`
-- [ ] Verifica: `npm run check` verde (nessun codice toccato)
-- [ ] Commit e push
+- [x] `CLAUDE.md` (< 200 righe), con dentro:
+  - [x] punti 1–8 in forma breve (il 5 per intero, senza aspettare la skill); 11, 13, 14, 15, 18–22, 26; la regola sui test del punto 24
+  - [x] una riga di riassunto per 9 (architettura) e 10 (accesso), con rimando a `docs/architettura.md`
+  - [x] sezione «Ambiente locale» con il punto 23 e i comandi della Fase 3
+  - [x] le regole git complete (solo il proprio branch, mai `main`, conferme, PR con `gh` a fine lavoro, mai il merge), senza rimandi a questo piano
+  - [x] «Rilascio e deploy solo su richiesta esplicita di Niko; procedura in docs/rilascio.md»
+  - [x] la guida citata a parole («il workflow da seguire è in docs/workflow-agentico.md»), senza import `@`
+- [x] `docs/architettura.md`: dettaglio di 9 e 10, con gli ID delle applicazioni Discord; anche il punto 12 (fonti esterne)
+- [x] `docs/rilascio.md`: punti 16 e 17 (versione, tag, segreti di GitHub, migrazioni online prima del deploy)
+- [x] `docs/decisioni/`: una nota per decisione già presa (regole in `shared/`; Cloudflare Workers + D1; due applicazioni Discord e controllo dell'applicazione del token; PKCE + portachiavi nell'app; ora italiana; fonti esterne con anteprima; aggiornamento automatico firmato), più un indice
+- [x] `docs/specs/_template.md` (template della guida, con i controlli ★ di questo progetto)
+- [x] `docs/plans/backlog.md`: punto 25 chiuso
+- [x] `docs/plans/conoscenze-approvate.md` archiviato («Superato da CLAUDE.md e docs/»), dopo aver verificato che ogni punto ha una destinazione
+- [x] Il README resta il manuale per gli utenti; la parte tecnica rimanda a `CLAUDE.md` e `docs/`
+- [x] Nessun file in `.claude/rules/`: tutto il materiale approvato sta in `CLAUDE.md` o in `docs/`
+- [x] Verifica: `npm run check` verde (nessun codice toccato)
+- [x] Commit, push e PR
 
 ## Fase 5 · Rete di test di caratterizzazione
 Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna modifica al codice di produzione, salvo il test instabile.
@@ -163,7 +167,7 @@ Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna
 - [ ] Workflow `ci.yml` su **ogni push** e su **ogni Pull Request verso `main`**: `npm ci` (radice e `server`), `npm run check`, build del sito, `cargo test` (Linux)
 - [ ] Azioni indicate con l'hash del commit, permessi minimi (`contents: read`)
 - [ ] Il rilascio (`desktop-release.yml`) parte solo se la CI dello stesso commit è verde
-- [ ] Regola in `CLAUDE.md`: a fine lavoro push sul proprio branch e apertura (o aggiornamento) di una PR verso `main` con `gh`; titolo in italiano; descrizione con link alla spec (se c'è), cosa cambia, come è stato verificato, cosa deve provare a mano Niko; mai il merge. Nelle sessioni cloud `gh pr` non funziona (GraphQL bloccato): si usa `gh api repos/Gnuccaria/race-control-dashboard/pulls`
+- [x] (Anticipata nella Fase 4) Regola in `CLAUDE.md`: a fine lavoro push sul proprio branch e apertura (o aggiornamento) di una PR verso `main` con `gh`; titolo in italiano; descrizione con link alla spec (se c'è), cosa cambia, come è stato verificato, cosa deve provare a mano Niko; mai il merge. Nelle sessioni cloud `gh pr` non funziona (GraphQL bloccato): si usa `gh api repos/Gnuccaria/race-control-dashboard/pulls`
 - [ ] Verifica: la CI gira verde sul branch
 - [ ] Commit e push
 
@@ -186,9 +190,9 @@ Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna
 
 ## Fase 8 · Skill e subagent
 - [ ] Skill `/task` (dalla guida, `disable-model-invocation: true`), con un ultimo passo che fa push e apre (o aggiorna) la PR verso `main` con una descrizione standard: cosa cambia, come è verificato, cosa deve provare a mano Niko
-- [ ] Skill `/nuovo-endpoint` con il dettaglio del punto 5: rotta in `app.ts`, `withAccess` con il ruolo o `authorizeSiteMember`, prefisso in `run_worker_first`, limite del corpo, codice d'errore in `ERROR_KIND_BY_SERVER_CODE` + `messages.serverErrors` in 4 lingue, test dell'API
+- [ ] Skill `/nuovo-endpoint` con il dettaglio del punto 5 (oggi in `CLAUDE.md`, sezione «Convenzioni» e «Trappole note»): rotta in `app.ts`, `withAccess` con il ruolo o `authorizeSiteMember`, prefisso in `run_worker_first`, limite del corpo, codice d'errore in `ERROR_KIND_BY_SERVER_CODE` + `messages.serverErrors` in 4 lingue, test dell'API
 - [ ] Skill `/migrazione`: file numerato successivo, test, promemoria `db:migrate:remote` prima del deploy
-- [ ] Skill `/rilascio` (`disable-model-invocation: true`) con i punti 16 e 17: versione, tag, segreti di GitHub, migrazioni online e deploy
+- [ ] Skill `/rilascio` (`disable-model-invocation: true`) che segue `docs/rilascio.md` (punti 16 e 17: versione, tag, segreti di GitHub, migrazioni online e deploy), senza copiarne il contenuto
 - [ ] Subagent `revisore` (sola lettura, checklist della Fase 4 della guida), `tester`, `esploratore`
 - [ ] Verifica: provare `/task` su un task finto; `npm run check` verde
 - [ ] Commit e push
@@ -198,3 +202,4 @@ Fotografano il comportamento attuale prima di toccare le parti critiche. Nessuna
 - [ ] Scegliere una funzionalità piccola dal backlog (es. una parte del briefing pre-gara)
 - [ ] Spec con intervista in `docs/specs/`, piano in `docs/plans/`, task con TDD, revisione con il subagent, commit per task, PR verso `main`
 - [ ] Retrospettiva di 5 minuti e aggiornamento di `CLAUDE.md`
+- [ ] Togliere da `CLAUDE.md` il rimando a `setup-workflow.md`

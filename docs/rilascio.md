@@ -1,0 +1,27 @@
+# Rilascio dell'app e pubblicazione del server
+
+Si fa **solo su richiesta esplicita di Niko**. Tag, push di tag, migrazioni online e deploy chiedono sempre conferma.
+La skill `/rilascio` (Fase 8 del piano) seguirà questa procedura.
+
+## Prima di tutto
+- `npm run check` verde sul commit da rilasciare.
+- Il lavoro è già su `main` tramite PR: si rilascia da `main` aggiornato, mai da un branch.
+
+## Pubblicare server e sito
+Dalla cartella `server`, in quest'ordine:
+
+1. `npm run db:migrate:remote`: applica al D1 online le migrazioni nuove di `server/migrations/`. Va fatto **prima** del deploy: il codice nuovo può aver bisogno delle colonne nuove.
+2. `npm run deploy`: il `predeploy` ricostruisce il sito (`npm run site:build` dalla radice), poi `wrangler deploy` pubblica Worker e sito insieme.
+
+## Rilasciare una nuova versione dell'app desktop
+1. Versione in `package.json` **e** `package-lock.json` (es. `npm version 1.1.0 --no-git-tag-version`, che aggiorna entrambi). `src-tauri/tauri.conf.json` la legge da `package.json`: non si tocca.
+2. Commit della versione, PR verso `main`, merge di Niko.
+3. Da `main` aggiornato, tag uguale alla versione, con la `v` davanti: `git tag v1.1.0`, poi `git push origin v1.1.0`. Un tag diverso dalla versione produce una release sbagliata.
+4. Il tag avvia `.github/workflows/desktop-release.yml` («Installer desktop»): compila l'installer per Windows, lo firma e pubblica la release con `latest.json`. Le app installate si aggiornano al prossimo avvio.
+
+## Cosa deve esserci su GitHub
+Settings → Secrets and variables → Actions:
+- **Secrets**: `TAURI_SIGNING_PRIVATE_KEY` (chiave privata di firma degli aggiornamenti) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- **Variables**: `VITE_CREW_API_URL` (indirizzo del server su Cloudflare). Senza, la build si ferma apposta.
+
+La chiave privata non entra mai nel repository né nel contesto dell'agente. Se si perde, le app già installate non accettano più aggiornamenti e vanno reinstallate a mano. La chiave pubblica sta in `plugins.updater.pubkey` di `src-tauri/tauri.conf.json`.

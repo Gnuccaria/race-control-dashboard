@@ -8,7 +8,7 @@ Lavori decisi ma non ancora pianificati. Quando uno parte, diventa una spec in `
 - [ ] **Worker di prova su Cloudflare**, con un suo database D1 e un suo bucket R2, per provare online senza toccare i dati veri.
 
 ## Avanzi da pulire (punto 25)
-- [ ] Script non usati in `scripts/` (`prepareLocalServer.mjs`, `ensureSiteBuild.mjs`, `startOnlineApp.mjs`): riusarli o cancellarli si decide nella Fase 3a di `setup-workflow.md`.
+- [x] Script non usati in `scripts/` (`prepareLocalServer.mjs`, `ensureSiteBuild.mjs`, `startOnlineApp.mjs`): riusati nella Fase 3a (`server:dev`, `seed:local`, `desktop:dev:online`), nessuno da cancellare.
 
 ## In attesa (punto 27)
 - [ ] **Pubblicazione del sito**: dominio personalizzato e pubblicazione automatica a ogni merge su `main`.
