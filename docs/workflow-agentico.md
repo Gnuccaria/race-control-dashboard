@@ -670,5 +670,3 @@ CLAUDE.md (massimo 5 righe) che avrebbero evitato il problema.
 - Guida agli hook
 - MCP
 - Steering Claude Code (blog Anthropic)
-
-<!-- Prova CI (da annullare): commit di soli documenti. -->
