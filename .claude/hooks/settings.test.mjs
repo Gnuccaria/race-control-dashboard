@@ -72,8 +72,9 @@ describe('permessi', () => {
   });
 });
 
-// Confronto di una regola `Bash(…)` con un comando, come lo fa Claude Code: `*` vale qualunque testo, anche vuoto,
-// e la regola deve coprire tutto il comando.
+// Modello semplificato del confronto di una regola `Bash(…)` con un comando: `*` vale qualunque testo, anche vuoto,
+// e la regola deve coprire tutto il comando. Non riproduce la divisione dei comandi composti, le assegnazioni
+// in testa né i wrapper di Claude Code: controlla un comando alla volta. La prova dal vivo resta necessaria.
 const bashPattern = (rule) => /^Bash\((.*)\)$/.exec(rule)?.[1];
 const matches = (rule, command) => {
   const pattern = bashPattern(rule);
@@ -107,6 +108,14 @@ describe('tag e release vietati all\'agente (decisione 8 della spec firma-rilasc
     'git -C /tmp/repo push --follow-tags',
     'git -C /tmp/repo push origin v1.2.3',
     'git -C /tmp/repo push origin refs/tags/v1.2.3',
+    // Abbreviazioni delle opzioni lunghe, che git accetta.
+    'git push origin claude/x --tag',
+    'git push --ta',
+    'git push origin claude/x --follow',
+    'git -C /tmp/repo push --foll',
+    // Tag creati senza git tag.
+    'git update-ref refs/tags/v1.2.3 HEAD',
+    'git -C /tmp/repo update-ref refs/tags/v1.2.3 HEAD',
     'gh release create v1.2.3 installer.exe',
     'gh release delete v1.2.3 --yes',
     'gh release delete-asset v1.2.3 installer.exe',
@@ -141,6 +150,9 @@ describe('tag e release vietati all\'agente (decisione 8 della spec firma-rilasc
     'gh api repos/Gnuccaria/race-control-dashboard/pulls -f title="Tag vietati" -f head=claude/x -f base=main -f body="I tag v1.2.3 e le release li crea Niko: git tag v1.2.3"',
     'gh api repos/Gnuccaria/race-control-dashboard/pulls -f title=Titolo -f head=claude/x -f base=main -F body=@/tmp/descrizione.md',
     'gh api -X PATCH repos/Gnuccaria/race-control-dashboard/pulls/17 -f body="Testo sulle release e sui tag"',
+    // Con la descrizione in un file, come nella skill /task, anche se parla di /releases, tag_name= o git/refs.
+    'gh api -X PATCH repos/Gnuccaria/race-control-dashboard/pulls/17 -F body=@/tmp/descrizione.md',
+    'gh api repos/Gnuccaria/race-control-dashboard/pulls -f title="Firma delle release" -f head=claude/x -f base=main -F body=@/tmp/descrizione.md',
     'gh api "repos/Gnuccaria/race-control-dashboard/pulls?head=Gnuccaria:claude/x&state=all"',
     // Letture di tag e release.
     'gh api repos/Gnuccaria/race-control-dashboard/releases',

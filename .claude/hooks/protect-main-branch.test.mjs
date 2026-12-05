@@ -16,10 +16,12 @@ const root = mkdtempSync(join(tmpdir(), 'push-main-'));
 const repo = join(root, 'repo');
 const mainWorktree = join(root, 'wt-main');
 const upstreamMainWorktree = join(root, 'wt-upstream-main');
-const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', cwd, ...args], { stdio: 'ignore' });
+// Senza la configurazione git di chi lancia i test (push.followTags, firme GPG…), che cambierebbe gli esiti.
+const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', cwd, ...args], { stdio: 'ignore', env: GIT_ENV });
 
 beforeAll(() => {
-  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  execFileSync('git', ['init', '-q', '-b', 'main', repo], { env: GIT_ENV });
   writeFileSync(join(repo, 'leggimi.md'), 'x');
   git(repo, 'add', '-A');
   git(repo, 'commit', '-qm', 'base');
@@ -38,7 +40,7 @@ beforeAll(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const runHook = (command, cwd = repo, toolName = 'Bash') =>
-  spawnSync('node', [HOOK_PATH], { input: JSON.stringify({ tool_name: toolName, tool_input: { command }, cwd }), encoding: 'utf8' });
+  spawnSync('node', [HOOK_PATH], { input: JSON.stringify({ tool_name: toolName, tool_input: { command }, cwd }), encoding: 'utf8', env: GIT_ENV });
 
 // [comando, cartella (facoltativa)]
 const MAIN_BLOCKED = [
@@ -66,6 +68,11 @@ const MAIN_BLOCKED = [
   [`git -C ${mainWorktree} push`],
   ['git status && git push origin main'],
   ['FORCE=1 git push origin main'],
+  ['git push --al origin'],
+  ['git push --mirr origin'],
+  ['git push --bran origin'],
+  ["bash -c 'git push origin main'"],
+  ['env git push origin main'],
 ];
 
 const TAGS_BLOCKED = [
@@ -96,6 +103,33 @@ const TAGS_BLOCKED = [
   ['git push origin v1.0.0:v1.0.0'],
   [`git -C ${repo} push --tags`],
   [`cd ${repo} && git push origin prova`],
+  // Abbreviazioni delle opzioni lunghe, che git accetta.
+  ['git push origin claude/x --tag'],
+  ['git push --ta'],
+  ['git push origin claude/x --follow'],
+  ['git push --foll origin claude/x'],
+  ['git -c push.followTags=false -c push.followTags=true push origin claude/x'],
+  ['git -c push.followTags push origin claude/x'],
+  // --sort, --format e --column non mettono git tag in modalità elenco.
+  ['git tag --sort=refname v9.9.9'],
+  ['git tag --format=%(refname) v9.9.9'],
+  // Tag creati senza git tag.
+  ['git update-ref refs/tags/v9.9.9 HEAD'],
+  [`git -C ${repo} update-ref refs/tags/v9.9.9 HEAD`],
+  // Dentro altri comandi.
+  ['bash -c "git tag v9.9.9"'],
+  ["sh -c 'git push --tags'"],
+  ['bash -lc "git tag v9.9.9"'],
+  ['eval "git tag v9.9.9"'],
+  ['echo `git tag v9.9.9`'],
+  ['echo "$(git tag v9.9.9)"'],
+  ['env git tag v9.9.9'],
+  ['env FOO=1 git tag v9.9.9'],
+  ['command git tag v9.9.9'],
+  ['nohup git push --tags'],
+  ['timeout 30 git push --tags'],
+  ['timeout -s KILL 30 git push --tags'],
+  ['/usr/bin/git tag v9.9.9'],
 ];
 
 const GITHUB_BLOCKED = [
@@ -127,6 +161,11 @@ const GITHUB_BLOCKED = [
   [`gh api "https://uploads.github.com/${REPO}/releases/123/assets?name=x.exe" --input x.exe`],
   [`gh api https://api.github.com/${REPO}/git/refs -f ref=refs/tags/v1.2.3 -f sha=abc123`],
   ["gh api graphql -f query='mutation { createRef(input: {repositoryId: \"x\", name: \"refs/tags/v1\", oid: \"y\"}) { ref { name } } }'"],
+  ['gh api graphql -F query=@mutazione.graphql'],
+  ['gh api graphql --input richiesta.json'],
+  ['gh api repositories/123456/git/refs -f ref=refs/tags/v1.2.3 -f sha=abc123'],
+  ['env gh release create v1.2.3'],
+  ["bash -c 'gh release create v1.2.3'"],
 ];
 
 const ALLOWED = [
@@ -162,6 +201,13 @@ const ALLOWED = [
   ['gh release list'],
   ['gh release view v1.0.1'],
   ['gh release download v1.0.1'],
+  // Commenti, redirect e comandi dentro bash -c che non toccano tag né main.
+  ['git push origin claude/x # poi si apre la PR verso main'],
+  ['git tag > /tmp/tag.txt'],
+  ['git tag -l 2>&1'],
+  ['git tag --sort=-creatordate -l'],
+  ["bash -c 'git status && git push origin claude/x'"],
+  ['timeout 60 git push -u origin claude/x'],
 ];
 
 describe('push su main: bloccati (comportamento di prima)', () => {
