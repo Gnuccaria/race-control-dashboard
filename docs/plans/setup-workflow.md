@@ -164,7 +164,7 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [x] Rotte del Worker (`server/test/workerRoutesMatrix.test.ts`): elenco attuale di `run_worker_first`, ogni percorso di `app.ts` e della matrice passa dal Worker, le pagine del sito restano al sito
 - [x] Endpoint pubblici delle gare (`server/test/publicRacesApi.test.ts`): elenco dei campi **ammessi** (un campo in più o in meno fa fallire il test) per gara, classifica, qualifiche e meteo; ordine, intestazioni, 404/405; `penaltyMs` = penalità a tempo + cambi pilota, `null` se zero, reprimende e griglia escluse, nessuna mescolanza tra gare
 - [x] Prova a contrario (a mano, nulla nel commit): ruolo cambiato in `createRace` (organization → any), `reviewProtest` (stewards → raceControl), `saveWeather` (raceControl → any); rotta finta senza protezione scritta per intero, come risorsa e come ramo di un'espressione regolare; `/protests*` tolto da `run_worker_first`; campo in più nell'elenco pubblico; `penaltyMs` a 0 invece di `null`. Ogni volta il test fallisce
-- [x] Comportamenti sospetti trovati: nessuno nuovo; confermati quelli già nel backlog (punti 5, 6, 10 dell'analisi di sicurezza)
+- [x] Comportamenti sospetti trovati: nessuno nuovo. Correzioni di sicurezza in sospeso: vedi gli advisory privati su GitHub
 - [x] Verifica: `npm run check` verde
 - [x] Commit, push e PR
 
@@ -172,8 +172,8 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [x] Accesso al sito (`site/src/auth/siteAuthStore.test.ts`, 52 test): sessione salvata, rinnovo (all'apertura sotto un giorno, per le richieste sotto i 5 minuti, con il limite esatto), uscita forzata su `invalid-grant`, `invalid-request` e `not-guild-member`, nuovi tentativi del profilo (1,5 s e 4 s) e traduzione delle risposte in codici d'errore, inizio dell'accesso (PKCE, `state`, parametri di Discord), pagina di ritorno (`state`, `access_denied`, `returnTo` esterno, una sola volta per pagina), uscita con revoca, `endExpiredSiteSession`, `useSiteAuth`
   - si simula solo `fetch`: le chiamate passano davvero da `siteAuthApi`; lo store si ricarica a ogni test (`vi.resetModules`) perché tiene lo stato nel modulo
   - jsdom non permette di intercettare `location.assign`: i parametri di autorizzazione si leggono da `URLSearchParams.prototype.toString`
-- [x] Prova a contrario (a mano, nulla nel commit): rinnovo `invalid-grant` che non cancella i token; `returnTo` senza controllo e senza il solo controllo di `//`; margine delle richieste a 4 minuti e `>=` invece di `>`; nessun rinnovo per le richieste; `state` non controllato; uscita senza revoca; attese dei tentativi cambiate; margine dell'apertura a 12 ore. Ogni volta almeno un test fallisce
-- [x] Comportamenti sospetti trovati, nel backlog («Accesso al sito, comportamenti sospetti»): rinnovi in parallelo con lo stesso token, uscita apparente se il rinnovo non risponde, nessun token per le richieste senza archiviazione, `returnTo` con `/\`
+- [x] Prova a contrario (a mano, nulla nel commit): rinnovo `invalid-grant` che non cancella i token; controllo di `returnTo` tolto o indebolito; margine delle richieste a 4 minuti e `>=` invece di `>`; nessun rinnovo per le richieste; `state` non controllato; uscita senza revoca; attese dei tentativi cambiate; margine dell'apertura a 12 ore. Ogni volta almeno un test fallisce
+- [x] Comportamenti sospetti trovati, nel backlog («Accesso al sito, comportamenti sospetti»): uscita apparente se il rinnovo non risponde, nessun token per le richieste senza archiviazione. Correzioni di sicurezza in sospeso: vedi gli advisory privati su GitHub
 - [x] Verifica: `npm run check` verde
 - [x] Commit, push e PR
 
@@ -184,12 +184,17 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [ ] Commit, push e PR
 
 ## Fase 6 · CI su GitHub Actions
-- [ ] Workflow `ci.yml` su **ogni push** e su **ogni Pull Request verso `main`**: `npm ci` (radice e `server`), `npm run check`, build del sito, `cargo test` (Linux)
-- [ ] Azioni indicate con l'hash del commit, permessi minimi (`contents: read`)
-- [ ] Il rilascio (`desktop-release.yml`) parte solo se la CI dello stesso commit è verde
+- [x] Workflow `ci.yml` su **ogni push** e su **ogni Pull Request verso `main`** (evento `pull_request`, mai `pull_request_target`): `npm ci` (radice e `server`), `npm run check`, build del sito, `cargo test` (Linux)
+  - `cargo test` solo se cambiano `src-tauri/`, `package.json` o `ci.yml` (sempre su `main` e nel rilascio), con le librerie di Tauri installate con apt e la cache di Rust (`Swatinem/rust-cache`, salvata solo da `main`)
+  - il job «CI completata» riassume gli altri ed è il controllo da rendere obbligatorio: un job Rust saltato conta come riuscito
+  - `generate_context!` vuole `dist/`: in CI un `dist/index.html` segnaposto
+- [x] Azioni indicate con l'hash del commit, permessi minimi (`contents: read`), anche in `desktop-release.yml`
+- [x] Il rilascio (`desktop-release.yml`) parte solo se la CI dello stesso commit è verde: chiama `ci.yml` con `forza_rust` e `build-windows` ha `needs: ci`; `npm install` → `npm ci`
+- [ ] Dopo il merge (Niko): in «Protezione main» attivare «Require status checks to pass» con il controllo «CI completata»
 - [x] (Anticipata nella Fase 4) Regola in `CLAUDE.md`: a fine lavoro push sul proprio branch e apertura (o aggiornamento) di una PR verso `main` con `gh`; titolo in italiano; descrizione con link alla spec (se c'è), cosa cambia, come è stato verificato, cosa deve provare a mano Niko; mai il merge. Nelle sessioni cloud `gh pr` non funziona (GraphQL bloccato): si usa `gh api repos/Gnuccaria/race-control-dashboard/pulls`
-- [ ] Verifica: la CI gira verde sul branch
-- [ ] Commit e push
+- [x] Verifica: la CI gira verde sul branch, senza Rust (esecuzione 47523095958: Node 2 min, Rust saltato) e con Rust (47523711436: `cargo test` 2 min a cache vuota)
+  - prova a contrario: commit temporaneo con lint e Rust rotti apposta → «CI completata» rossa (47523358421, errore di lint ed `E0308`), poi revert
+- [x] Commit e push
 
 ## Fase 7 · Hook di Claude Code
 - [ ] Hook `PreToolUse`: blocca le modifiche alle migrazioni già esistenti in `server/migrations/` (si aggiungono solo file nuovi), accanto a quello dei file segreti creato in Fase 0

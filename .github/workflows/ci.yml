@@ -1,0 +1,164 @@
+# Controlli automatici: lint, tipi, test di app, sito, server e shared/, build del sito, cargo test della parte Rust.
+# Parte a ogni push su qualunque branch e a ogni Pull Request verso main.
+# Il controllo da rendere obbligatorio nella protezione di main è «CI completata»: riassume gli altri job
+# (un job Rust saltato perché src-tauri/ non è cambiata conta come riuscito).
+#
+# Evento `pull_request` e mai `pull_request_target`: il repository è pubblico e le PR dai fork
+# devono girare senza segreti e con il token in sola lettura.
+# Le azioni sono fissate all'hash del commit (il commento dice la versione): un tag si può spostare, un hash no.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  # Chiamata dal rilascio (desktop-release.yml): l'installer si compila solo se la CI è verde.
+  workflow_call:
+    inputs:
+      forza_rust:
+        description: Esegue cargo test anche se src-tauri/ non è cambiata
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Un push nuovo annulla l'esecuzione ancora in corso dello stesso branch; su main non si annulla mai.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  node:
+    name: Lint, tipi, test e build del sito
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+
+      - name: Dipendenze (radice e server)
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix server --no-audit --no-fund
+
+      - name: Lint, tipi e test (npm run check)
+        run: npm run check
+
+      - name: Build del sito
+        run: npm run site:build
+
+  modifiche:
+    name: File cambiati
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.confronto.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Rust gira se cambiano src-tauri/, package.json (Tauri ci legge la versione) o questo workflow.
+      # Sempre su main e quando lo chiede il rilascio; per un branch nuovo o dopo un push forzato si confronta con main.
+      - name: Serve cargo test?
+        id: confronto
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          FORCE_RUST: ${{ inputs.forza_rust }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$FORCE_RUST" = "true" ] || [ "$REF" = "refs/heads/main" ]; then
+            echo "Rust sempre: rilascio o main"
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="$PR_BASE"
+          elif [ -n "$PUSH_BEFORE" ] && ! [[ "$PUSH_BEFORE" =~ ^0+$ ]] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            base="$PUSH_BEFORE"
+          else
+            base="$(git merge-base origin/main HEAD)"
+          fi
+          changed="$(git diff --name-only "$base" HEAD)"
+          echo "File cambiati rispetto a $base:"
+          echo "$changed"
+          if echo "$changed" | grep -qE '^(src-tauri/|package\.json$|\.github/workflows/ci\.yml$)'; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  rust:
+    name: Test Rust (src-tauri)
+    needs: modifiche
+    if: needs.modifiche.outputs.rust == 'true'
+    # Versione fissa: i nomi dei pacchetti (webkit2gtk-4.1) dipendono dalla release di Ubuntu.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Librerie di sistema che servono a Tauri 2 su Linux; libdbus per il portachiavi (keyring, secret service).
+      - name: Librerie di sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            libxdo-dev libssl-dev libdbus-1-dev pkg-config build-essential
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # branch stable
+        with:
+          toolchain: stable
+
+      # La cache si salva solo su main (i branch la leggono): resta piccola e sotto il limite di 10 GB.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # generate_context! vuole la cartella frontendDist (../dist): basta un segnaposto,
+      # la build vera del frontend richiederebbe VITE_CREW_API_URL e qui non serve.
+      - name: Frontend segnaposto
+        run: |
+          mkdir -p dist
+          echo '<!doctype html><title>CI</title>' > dist/index.html
+
+      - name: cargo test
+        working-directory: src-tauri
+        run: cargo test --locked
+
+  esito:
+    name: CI completata
+    if: always()
+    needs: [node, modifiche, rust]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Esito dei job
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Esiti: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "Almeno un job non è riuscito"; exit 1 ;;
+            esac
+          done

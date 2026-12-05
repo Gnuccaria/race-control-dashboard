@@ -18,4 +18,4 @@ Stato: in vigore.
 
 ## Conseguenze
 - La chiave privata (`TAURI_SIGNING_PRIVATE_KEY` e password, segreti di GitHub) non entra mai nel repository; se si perde, le app installate vanno reinstallate a mano.
-- Procedura in `docs/rilascio.md`. Nel backlog: fissare le azioni del workflow all'hash e limitare la chiave al solo passo che firma (punto 3 dell'analisi di sicurezza).
+- Procedura in `docs/rilascio.md`. Le azioni del workflow sono fissate all'hash del commit. Correzioni di sicurezza in sospeso: vedi gli advisory privati su GitHub.

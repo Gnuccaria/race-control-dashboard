@@ -80,4 +80,4 @@ In `CLAUDE.md` la guida si cita a parole («il workflow da seguire è in docs/wo
 24. **Test instabile** (task della Fase 5): «mostra l'errore del server vicino al pulsante» (`src/features/race-results/RaceResults.test.tsx`) a volte fallisce quando il computer è sotto carico. Risolto nella PR C della Fase 3a: sceglieva il campionato prima che le opzioni fossero arrivate. Regola per i test: aspettare il dato che serve (l'opzione, il valore caricato), non solo il controllo che lo conterrà.
 25. **Avanzi da pulire** (backlog): gli script non usati in `scripts/` (riusarli o cancellarli si decide nella Fase 3a).
 26. **Equipaggio di chi scrive dal sito.** Si riconosce dal ruolo Discord collegato nella scheda dell'equipaggio; se manca, dal nome del ruolo «#N …».
-27. **In attesa** (backlog): pubblicazione del sito (dominio, pubblicazione automatica); briefing pre-gara; i punti 3–10 dell'analisi di sicurezza.
+27. **In attesa** (backlog): pubblicazione del sito (dominio, pubblicazione automatica); briefing pre-gara. Correzioni di sicurezza in sospeso: vedi gli advisory privati su GitHub.
