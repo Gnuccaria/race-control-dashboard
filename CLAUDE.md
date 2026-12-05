@@ -60,7 +60,7 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 ## Regole di lavoro
 - Prima di modificare codice leggi i file coinvolti; per i task non banali proponi un piano e aspetta conferma.
 - Non dichiarare che qualcosa funziona prima che `npm run check` sia verde (e la build, se il cambiamento la tocca).
-- Hook del progetto (`.claude/settings.json`, codice e test in `.claude/hooks/`): eslint sul file `.ts/.tsx` dopo ogni modifica, `typecheck:all` a fine lavoro se sono cambiati file TypeScript, blocco di file segreti, push su `main` e migrazioni esistenti. Non sostituiscono `npm run check` prima della PR. Gli errori che restituiscono vanno corretti, non aggirati; per i documenti che nominano file protetti o migrazioni usare lo strumento di modifica, non script.
+- Hook del progetto (`.claude/settings.json`, codice e test in `.claude/hooks/`): eslint sul file `.ts/.tsx` dopo ogni modifica, `typecheck:all` a fine lavoro se sono cambiati file TypeScript, blocco di file segreti, push su `main`, tag e release, migrazioni esistenti. Non sostituiscono `npm run check` prima della PR. Gli errori che restituiscono vanno corretti, non aggirati; per i documenti che nominano file protetti o migrazioni usare lo strumento di modifica, non script.
 - Non modificare i test esistenti per farli passare: se un test sembra sbagliato, segnalalo.
 - Nei test aspetta il dato che serve (l'opzione, il valore caricato), non solo il controllo che lo conterrà: per i menu `src/test/chooseLoadedOption.ts`. Non alzare i timeout.
 - Niente dipendenze nuove senza chiedere. Niente modifiche fuori dall'ambito del task: annotale come suggerimenti.
@@ -69,7 +69,8 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 ## Git
 - Lavora solo sul branch `claude/*` della sessione, creato da `main` aggiornato. Su quel branch puoi fare commit e push senza chiedere: l'ambiente cloud è temporaneo e il lavoro non deve andare perso.
 - `main` non si tocca mai: si aggiorna solo con una Pull Request, e anche Niko unisce solo tramite PR. Push su `main` e push forzati sono vietati (permessi, hook `.claude/hooks/protect-main-branch.mjs` e protezione «Protezione main» su GitHub).
-- Chiedono sempre conferma: tag e push di tag, `npm run deploy`, `wrangler deploy`, comandi `--remote`, `wrangler secret`.
+- Tag e release vietati all'agente (permessi `deny` e hook `.claude/hooks/protect-main-branch.mjs`): niente `git tag`, push di tag, `gh release create|delete|edit|upload` né `gh api` che crea o modifica `git/refs`, `git/tags` o `releases`. Li crea Niko dal suo PC: l'agente prepara versione, PR e controlli, poi indica i comandi. Per leggere i tag: `git ls-remote --tags origin` o `gh api` in lettura.
+- Chiedono sempre conferma: `npm run deploy`, `wrangler deploy`, comandi `--remote`, `wrangler secret`.
 - Se le regole di permesso non distinguono il branch di un comando, dillo prima di procedere.
 - Commit piccoli, uno per task verificato; messaggi in italiano, che dicano il perché.
 - A fine lavoro: push sul tuo branch e PR verso main (passi e descrizione standard nella skill `/task`). Mai il merge. Nelle sessioni cloud `gh pr` non funziona: usa `gh api`.

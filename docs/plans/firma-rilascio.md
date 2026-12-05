@@ -24,7 +24,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
 
 ## Task
 
-- [ ] **0 · Tag vietati all'agente nei permessi**
+- [x] **0 · Tag vietati all'agente nei permessi**
   - Obiettivo: criterio 16 e decisione 8 della spec. L'agente non può creare né pushare tag; i push normali sui branch `claude/*` restano senza conferma.
   - File:
     - `.claude/settings.json`: togliere da `ask` `Bash(git tag*)`, `Bash(git push *--tags*)` e `Bash(git push origin v*)`, e mettere in `deny` le regole per `git tag`, `git push` con un tag (`origin v*`, `refs/tags/`), `git push --tags` e `git push --follow-tags`, con o senza altre opzioni e con `git -C <cartella>`;
