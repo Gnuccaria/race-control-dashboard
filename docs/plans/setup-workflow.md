@@ -223,16 +223,19 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [x] Commit e push
 
 ## Fase 8 · Skill e subagent
-- [ ] Skill `/task` (dalla guida, `disable-model-invocation: true`), con un ultimo passo che fa push e apre (o aggiorna) la PR verso `main` con una descrizione standard: cosa cambia, come è verificato, cosa deve provare a mano Niko
-- [ ] Skill `/nuovo-endpoint` con il dettaglio del punto 5 (oggi in `CLAUDE.md`, sezione «Convenzioni» e «Trappole note»): rotta in `app.ts`, `withAccess` con il ruolo o `authorizeSiteMember`, prefisso in `run_worker_first`, limite del corpo, codice d'errore in `ERROR_KIND_BY_SERVER_CODE` + `messages.serverErrors` in 4 lingue, test dell'API
-- [ ] Skill `/migrazione`: file numerato successivo, test, promemoria `db:migrate:remote` prima del deploy
-- [ ] Skill `/rilascio` (`disable-model-invocation: true`) che segue `docs/rilascio.md` (punti 16 e 17: versione, tag, segreti di GitHub, migrazioni online e deploy), senza copiarne il contenuto
-- [ ] Subagent `revisore` (sola lettura, checklist della Fase 4 della guida), `tester`, `esploratore`
-- [ ] Verifica: provare `/task` su un task finto; `npm run check` verde
-- [ ] Commit e push
+- [x] Skill `/task` (dalla guida, `disable-model-invocation: true`), con un ultimo passo che fa push e apre (o aggiorna) la PR verso `main` con una descrizione standard: cosa cambia, come è verificato, cosa deve provare a mano Niko
+- [x] Skill `/nuovo-endpoint` con il dettaglio del punto 5 (oggi in `CLAUDE.md`, sezione «Convenzioni» e «Trappole note»): rotta in `app.ts`, `withAccess` con il ruolo o `authorizeSiteMember`, prefisso in `run_worker_first`, limite del corpo, codice d'errore in `ERROR_KIND_BY_SERVER_CODE` + `messages.serverErrors` in 4 lingue, test dell'API
+- [x] Skill `/migrazione`: file numerato successivo, test, promemoria `db:migrate:remote` prima del deploy
+- [x] Skill `/rilascio` (`disable-model-invocation: true`) che segue `docs/rilascio.md` (punti 16 e 17: versione, tag, segreti di GitHub, migrazioni online e deploy), senza copiarne il contenuto
+- [x] Subagent `revisore` (sola lettura, checklist della Fase 4 della guida), `tester`, `esploratore`
+- [x] Verifica: provare `/task` su un task finto; `npm run check` verde
+  - Prova del 5/12/2026 su un piano finto e un branch locale usa e getta, fermata prima di push e PR. Skill e subagent si caricano solo all'avvio della sessione: i passi di `/task` sono stati seguiti a mano e `tester` e `revisore` provati con le loro istruzioni lette dal file. Da rifare con `/task` vero nella prima sessione nuova (Fase 9).
+  - Il limite su Bash del `revisore` è solo nelle istruzioni: nella prova ha usato anche `od` (sola lettura) oltre ai comandi git elencati.
+- [x] Commit e push
 
 ## Fase 9 · Prima funzionalità con il metodo completo
 Prime funzionalità: le correzioni di sicurezza registrate negli advisory privati, in ordine di gravità. Nessun rilascio prima della correzione sulla chiave di firma.
+- [ ] Correzione sulla chiave di firma (advisory privato)
 - [ ] Da qui in poi un branch per funzionalità, creato da `main` aggiornato
 - [ ] Scegliere una funzionalità piccola dal backlog (es. una parte del briefing pre-gara)
 - [ ] Spec con intervista in `docs/specs/`, piano in `docs/plans/`, task con TDD, revisione con il subagent, commit per task, PR verso `main`

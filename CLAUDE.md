@@ -48,13 +48,11 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 - La penalità dei cambi pilota la calcola sempre il server (coefficiente 2,5, margine 2 s); quella mandata dall'app non conta.
 - Date e orari di gare, qualifiche e proteste sono in ora italiana (`shared/raceSchedule.ts`). La sessione di una protesta (qualifiche o gara) si deduce dall'orario di invio.
 - L'equipaggio di chi scrive dal sito si riconosce dal ruolo Discord collegato nella scheda dell'equipaggio; se manca, dal nome del ruolo «#N …».
-- Schema del database: sempre una migrazione nuova `server/migrations/00NN_descrizione.sql` (numero successivo). Le migrazioni esistenti non si modificano mai (quelle già su `main` le blocca un hook).
-- Endpoint nuovo: rotta in `server/src/app.ts`, `withAccess(checkMembership, ruolo, gestore)` (`server/src/auth/authorizeRequest.ts`) per l'app oppure `authorizeSiteMember` per il sito, codice d'errore nuovo sia in `ERROR_KIND_BY_SERVER_CODE` sia in `messages.serverErrors` (4 lingue), test in `server/test/`. Vedi anche le trappole qui sotto.
+- Schema del database: sempre una migrazione nuova, con la skill `/migrazione`. Le migrazioni esistenti non si modificano mai (quelle già su `main` le blocca un hook).
+- Endpoint nuovo o modificato: segui la skill `/nuovo-endpoint` (accesso, `run_worker_first`, limite del corpo, errori in 4 lingue, catalogo delle rotte, test).
 - Il README è il manuale per gli utenti: va aggiornato a ogni funzionalità visibile.
 
 ## Trappole note
-- Un nuovo prefisso di endpoint va aggiunto a `run_worker_first` in `server/wrangler.jsonc`, altrimenti risponde la pagina del sito (lo controlla `server/test/workerRoutes.test.ts`).
-- `readJsonBody` accetta al massimo 2 KB: per corpi più grandi serve un limite apposito (`MAX_*_BODY_BYTES`).
 - Un server nuovo chiamato dall'app va aggiunto alla capability HTTP di Tauri (`src-tauri/capabilities/default.json`).
 - Per i server locali `127.0.0.1`, mai `localhost`: su Windows `localhost` può risolvere in IPv6.
 - `desktop:dev:online` lavora sui dati veri: per sviluppare usare `desktop:dev:local`.
@@ -74,9 +72,13 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 - Chiedono sempre conferma: tag e push di tag, `npm run deploy`, `wrangler deploy`, comandi `--remote`, `wrangler secret`.
 - Se le regole di permesso non distinguono il branch di un comando, dillo prima di procedere.
 - Commit piccoli, uno per task verificato; messaggi in italiano, che dicano il perché.
-- A fine lavoro: push sul tuo branch e PR verso main con gh, con descrizione (cosa cambia, come è verificato, cosa deve provare Niko). Mai il merge.
-  - Titolo della PR in italiano. Nelle sessioni cloud `gh pr` non funziona (GraphQL bloccato): usa `gh api repos/Gnuccaria/race-control-dashboard/pulls`.
-- Rilascio e deploy solo su richiesta esplicita di Niko; procedura in docs/rilascio.md.
+- A fine lavoro: push sul tuo branch e PR verso main (passi e descrizione standard nella skill `/task`). Mai il merge. Nelle sessioni cloud `gh pr` non funziona: usa `gh api`.
+- Rilascio e deploy solo su richiesta esplicita di Niko, con la skill `/rilascio`.
+
+## Skill e subagent (`.claude/skills/`, `.claude/agents/`)
+- `/task <piano>`: prossimo task del piano, dai test alla PR (solo su richiesta). `/rilascio`: solo su richiesta.
+- `/nuovo-endpoint`, `/migrazione`: checklist, da seguire anche quando non sono chiamate per nome.
+- Subagent: `revisore` (diff contro la spec, sola lettura), `tester` (test dai criteri), `esploratore` (domande sul codice, sola lettura).
 
 ## Sicurezza e privacy
 - Mai leggere, mostrare o modificare `.env*`, `.dev.vars*` e `*.key` (tranne gli `.example`): li bloccano permessi e hook, non cercare altre strade.

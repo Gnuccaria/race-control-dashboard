@@ -6,6 +6,7 @@ Lavori decisi ma non ancora pianificati. Quando uno parte, diventa una spec in `
 - [ ] **Discord finto in locale (opzione B)** per test end-to-end automatici: piccolo server che risponde agli endpoint OAuth e dei membri usati dal codice, con l'indirizzo dell'API di Discord configurabile solo in sviluppo. Il codice di verifica resta quello vero.
 - [ ] **Togliere il binding R2 remoto da `server/wrangler.jsonc`** (`race_control_protest_videos`, `remote: true`): nel codice non è usato (i video passano da `PROTEST_VIDEOS`). Prima controllare con `git log` perché è stato aggiunto: risulta già nel primo commit (`8872b07`, 16/11/2026), quindi probabilmente creato dalla dashboard di Cloudflare. Task separato, con verifica che upload e lettura dei video funzionino ancora online.
 - [ ] **Dependabot per le azioni di GitHub** (dalla Fase 6): `.github/dependabot.yml` con l'ecosistema `github-actions`, così gli hash delle azioni fissate si aggiornano con una PR invece di invecchiare.
+- [ ] **Hook di fine lavoro senza dipendenze installate** (dalla Fase 8): se non trova `node_modules` (radice o `server/`), `.claude/hooks/typecheck-on-stop.mjs` deve dire «dipendenze mancanti, esegui `npm ci` e `npm ci --prefix server`» invece di mostrare falsi errori di tipo (`Cannot find type definition file for 'vite/client'`). Con un test in `typecheck-on-stop.test.mjs`.
 - [ ] **Worker di prova su Cloudflare**, con un suo database D1 e un suo bucket R2, per provare online senza toccare i dati veri.
 
 ## Test
