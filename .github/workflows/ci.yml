@@ -1,0 +1,50 @@
+# Controlli automatici: lint, tipi, test di app, sito, server e shared/, build del sito.
+# Parte a ogni push su qualunque branch e a ogni Pull Request verso main.
+#
+# Evento `pull_request` e mai `pull_request_target`: il repository è pubblico e le PR dai fork
+# devono girare senza segreti e con il token in sola lettura.
+# Le azioni sono fissate all'hash del commit (il commento dice la versione): un tag si può spostare, un hash no.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Un push nuovo annulla l'esecuzione ancora in corso dello stesso branch; su main non si annulla mai.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  node:
+    name: Lint, tipi, test e build del sito
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+
+      - name: Dipendenze (radice e server)
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix server --no-audit --no-fund
+
+      - name: Lint, tipi e test (npm run check)
+        run: npm run check
+
+      - name: Build del sito
+        run: npm run site:build
