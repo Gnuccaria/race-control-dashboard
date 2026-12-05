@@ -24,6 +24,17 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
 
 ## Task
 
+- [ ] **0 · Tag vietati all'agente nei permessi**
+  - Obiettivo: criterio 16 e decisione 8 della spec. L'agente non può creare né pushare tag; i push normali sui branch `claude/*` restano senza conferma.
+  - File:
+    - `.claude/settings.json`: togliere da `ask` `Bash(git tag*)`, `Bash(git push *--tags*)` e `Bash(git push origin v*)`, e mettere in `deny` le regole per `git tag`, `git push` con un tag (`origin v*`, `refs/tags/`), `git push --tags` e `git push --follow-tags`, con o senza altre opzioni e con `git -C <cartella>`;
+    - `.claude/hooks/settings.test.mjs`: il test «restano con conferma tag…» oggi controlla `Bash(git tag*)` in `ask`. Va cambiato su richiesta esplicita di Niko: i tag passano a `deny`. Nuovi casi: ogni variante dell'elenco qui sopra è coperta da una regola `deny`; `git push origin claude/<branch>` e `git push -u origin claude/<branch>` restano in `allow` e non sono coperti da nessuna regola `deny`;
+    - `CLAUDE.md`, sezione «Git»: tag e push di tag vietati all'agente, li crea Niko dal suo PC.
+  - Da decidere con Niko al passo 4 di `/task`: le regole `deny` leggono il testo del comando, come quelle su `main`. Per le varianti che non si scrivono come prefisso (per esempio `git push origin HEAD:refs/tags/…`) si può aggiungere un secondo livello nell'hook `.claude/hooks/protect-main-branch.mjs`, che calcola già la destinazione vera dei push. Si propone, non si fa senza conferma.
+  - Effetto collaterale da sapere: anche `git tag` usato solo per leggere (elenco dei tag) diventa vietato. Per leggere i tag resta `git ls-remote --tags origin` o `gh api`.
+  - Verifica: test prima rossi, poi verdi; `npm run check` verde; prova dal vivo in una sessione nuova (i permessi si caricano all'avvio): `git tag v0.0.0-prova` rifiutato senza conferma, `git push origin <branch claude/*>` accettato.
+  - Dipende da: niente. Va fatto per primo.
+
 - [ ] **1 · `--ignore-scripts` su ogni `npm ci` dei workflow**
   - Obiettivo: criterio 11 della spec. Nessuno script di installazione npm nella CI e nella compilazione del rilascio.
   - File: `.github/workflows/ci.yml`, `.github/workflows/desktop-release.yml` (il passo «Dipendenze npm» di oggi), `scripts/configGuards.test.mjs` (test: ogni riga `npm ci` nei file di `.github/workflows/` contiene `--ignore-scripts`).
@@ -31,7 +42,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Dipende da: niente.
 
 - [ ] **2 · Controllo di tag, versione e commit su `main`**
-  - Obiettivo: criteri 10, 13 e 14. Uno script Node senza dipendenze, `scripts/release/checkReleaseRef.mjs`:
+  - Obiettivo: criteri 10, 13, 14 e la scelta dell'environment del criterio 9. Uno script Node senza dipendenze, `scripts/release/checkReleaseRef.mjs`:
     - con un tag, controlla che sia `v` + la versione di `package.json` e che il commit sia contenuto in `origin/main` (`git merge-base --is-ancestor`), altrimenti esce con errore e con i messaggi della spec;
     - con un avvio a mano, sceglie l'environment (`main` → `firma-rilascio`, altro branch → `firma-prova`);
     - scrive evento, ref, commit, versione ed environment nel riepilogo dell'esecuzione (`GITHUB_STEP_SUMMARY`) e restituisce environment e versione come output (`GITHUB_OUTPUT`).
@@ -58,24 +69,25 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Dipende da: 3 (la CLI del mini progetto).
 
 - [ ] **5 · Workflow in quattro job e compilazione senza chiave**
-  - Obiettivo: criteri 1–4, 7–9, 12 (struttura del workflow) e 15; domanda 1 risolta.
+  - Obiettivo: criteri 1–9, 12 (struttura del workflow) e 15; domanda 1 risolta. Lo script del task 2 (criteri 9, 10, 13 e 14) qui si collega al job dei controlli; firma e controllo della firma (criteri 5 e 6) vengono dal task 4.
   - `.github/workflows/desktop-release.yml`:
     - **controlli** (Linux, sola lettura): `checkReleaseRef.mjs` del task 2, con il checkout completo per avere `origin/main`;
-    - **compilazione** (Windows, sola lettura, nessun environment né segreto di firma): `npm ci --ignore-scripts`, `npm run tauri -- build --config src-tauri/tauri.release.conf.json`, rinomina dell'installer, artifact con scadenza di 7 giorni;
+    - **compilazione** (Windows, sola lettura, nessun environment né segreto): `VITE_CREW_API_URL: ${{ vars.VITE_CREW_API_URL }}` nell'`env` del passo di compilazione, come oggi in `tauri-action`; `npm ci --ignore-scripts`, `npm run tauri -- build --config src-tauri/tauri.release.conf.json`, rinomina dell'installer, artifact con scadenza di 7 giorni;
     - **firma** (Linux, sola lettura, `environment:` dall'output dei controlli): checkout ridotto agli script e alla configurazione che servono, `npm ci --ignore-scripts --prefix .github/firma`, firma, controllo, `latest.json`, artifact;
     - **pubblicazione** (Linux, solo per i tag, `contents: write`, nessun environment): `gh release create vX.Y.Z --verify-tag` con i tre file, lo stesso titolo e lo stesso testo di oggi;
     - commento in testa aggiornato: i segreti stanno negli environment e l'avvio a mano fa solo la prova.
   - `src-tauri/tauri.release.conf.json`: senza `createUpdaterArtifacts`.
-  - Test in `scripts/configGuards.test.mjs` (o in un file nuovo `scripts/release/releaseWorkflow.test.mjs`), che leggono il testo del workflow diviso per job come fa già `configGuards.test.mjs`, senza dipendenze nuove: `environment:` solo nel job di firma; segreti di firma solo lì; `contents: write` solo nella pubblicazione; pubblicazione solo con `github.ref_type == 'tag'`; `--verify-tag`; nessun `tauri-action`; la configurazione di rilascio senza `createUpdaterArtifacts`. Se leggere il testo risulta troppo fragile, chiedere a Niko se aggiungere un parser YAML come dipendenza di sviluppo.
-  - Verifica: test prima rossi, poi verdi; `npm run check` verde; CI della PR verde. Poi, con la PR aperta, **passi di Niko 0, T, 1, 2 e prova A (passo 3)**, con l'esito atteso nella «Prova manuale» della spec. Se la prova A fallisce, si corregge nella stessa PR e si ripete. Poi **passi di Niko 4, 5 e 6** (environment `firma-rilascio`, chiave fuori dal progetto, segreti di repository cancellati). Merge di Niko solo dopo la prova A riuscita e i passi 4–6.
+  - Test in `scripts/configGuards.test.mjs` (o in un file nuovo `scripts/release/releaseWorkflow.test.mjs`), che leggono il testo del workflow diviso per job come fa già `configGuards.test.mjs`, senza dipendenze nuove: `environment:` solo nel job di firma; segreti di firma solo lì; nel job di compilazione `VITE_CREW_API_URL` presa da `vars.VITE_CREW_API_URL` e nessun `secrets.`; `contents: write` solo nella pubblicazione; pubblicazione solo con `github.ref_type == 'tag'`; `--verify-tag`; nessun `tauri-action`; la configurazione di rilascio senza `createUpdaterArtifacts`. Se leggere il testo risulta troppo fragile, chiedere a Niko se aggiungere un parser YAML come dipendenza di sviluppo.
+  - Verifica: test prima rossi, poi verdi; `npm run check` verde; CI della PR verde. Poi, con la PR aperta, **passi di Niko 0, T, 1, 2 e prova A (passo 3)**, con l'esito atteso nella «Prova manuale» della spec: in particolare la compilazione verde e `VITE_CREW_API_URL` impostata nell'intestazione del passo di compilazione. Se la prova A fallisce, si corregge nella stessa PR e si ripete. Poi **passi di Niko 4, 5 e 6** (environment `firma-rilascio`, chiave fuori dal progetto, segreti di repository cancellati). Merge di Niko solo dopo la prova A riuscita e i passi 4–6.
   - Dipende da: 1, 2, 3, 4.
 
 - [ ] **6 · Documenti del rilascio**
   - Obiettivo: documentazione allineata al workflow nuovo, prima della prova B.
   - File:
-    - `docs/rilascio.md`: segreti negli environment, Tag ruleset, push del tag dalla sessione o dal PC di Niko, avvio a mano solo prova, dove sta la chiave e come reinserirla; la sezione «Approvare la firma» c'è già;
+    - `docs/rilascio.md`: segreti negli environment, Tag ruleset, avvio a mano solo prova, dove sta la chiave e come reinserirla; la sezione «Approvare la firma» c'è già. Il passo del tag diventa: l'agente prepara versione, PR e controlli, poi **si ferma** e indica a Niko i due comandi esatti da lanciare sul suo PC, `git tag vX.Y.Z` da `main` aggiornato (`git checkout main` e `git pull` prima) e `git push origin vX.Y.Z`, con la versione già scritta;
+    - `.claude/skills/rilascio/SKILL.md`: stesso cambiamento nella parte sull'app (oggi «tag uguale alla versione con la `v`» fatto dall'agente con conferma). L'agente si ferma dopo i controlli e mostra i due comandi; dopo il push del tag da parte di Niko segue l'esecuzione e ricorda cosa controllare prima di «Approve». Il blocco sulla casella della Fase 9 resta;
     - `docs/decisioni/0008-firma-separata-e-approvazione.md` (nuova) e il rimando in `0007`, togliendo da `0007` la riga sulle correzioni in sospeso;
-    - `CLAUDE.md`: la riga del rilascio nei «Comandi» cita l'approvazione nella firma;
+    - `CLAUDE.md`: la riga del rilascio nei «Comandi» cita l'approvazione nella firma (i tag sono già stati sistemati nel task 0);
     - commenti in testa a `desktop-release.yml`, se non sono già allineati nel task 5.
   - Verifica: rilettura contro la spec e il workflow unito; `npm run check` verde.
   - Dipende da: 5 unito.
@@ -88,4 +100,8 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Dipende da: 6 unito, prova B riuscita.
 
 ## Dopo il piano
-- Primo rilascio vero con `/rilascio`: alla firma Niko controlla l'esecuzione prima di «Approve» e alla fine verifica che l'app v1.0.1 installata si aggiorni. Al primo push del tag si vede anche se la sessione dell'agente può crearlo o se lo crea Niko dal suo PC (spec, «Casi limite»).
+- Primo rilascio vero con `/rilascio`:
+  - l'agente prepara versione, PR e controlli, poi si ferma e indica i due comandi;
+  - Niko unisce la PR della versione, lancia sul suo PC `git tag vX.Y.Z` da `main` aggiornato e `git push origin vX.Y.Z`;
+  - alla firma Niko controlla l'esecuzione prima di «Approve» (spec, «Prima di approvare»);
+  - alla fine Niko verifica che l'app v1.0.1 installata si aggiorni.
