@@ -19,6 +19,15 @@ Dalla cartella `server`, in quest'ordine:
 3. Da `main` aggiornato, tag uguale alla versione, con la `v` davanti: `git tag v1.1.0`, poi `git push origin v1.1.0`. Un tag diverso dalla versione produce una release sbagliata.
 4. Il tag avvia `.github/workflows/desktop-release.yml` («Installer desktop»): prima esegue la CI completa sullo stesso commit (con `cargo test`); solo se è verde compila l'installer per Windows, lo firma e pubblica la release con `latest.json`. Le app installate si aggiornano al prossimo avvio. Se la CI fallisce non esce nulla: si corregge con una PR, e il tag si rifà dal nuovo commit di `main` (chiedendo conferma).
 
+## Approvare la firma
+Vale dal workflow con la firma separata (`docs/specs/firma-rilascio.md`): il job di firma parte solo dopo l'approvazione di Niko (Actions → l'esecuzione → «Review deployments»).
+
+Prima di cliccare **Approve**, controllare nella pagina dell'esecuzione e nel suo riepilogo:
+- **Rilascio:** evento `push` e ref uguale al tag `vX.Y.Z` appena creato, con la versione del rilascio; environment `firma-rilascio`.
+- **Prova da `main`:** evento `workflow_dispatch` e ref `main`; environment `firma-rilascio`.
+
+Se l'esecuzione parte da altro (un altro tag, un branch, un evento inatteso, un'esecuzione che Niko non ha avviato), **Reject**.
+
 ## Cosa deve esserci su GitHub
 Settings → Secrets and variables → Actions:
 - **Secrets**: `TAURI_SIGNING_PRIVATE_KEY` (chiave privata di firma degli aggiornamenti) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
