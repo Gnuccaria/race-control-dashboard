@@ -8,24 +8,32 @@
 //   destinazione è quella scritta; HEAD (o @) vale il branch corrente.
 // - Senza branch (`git push`, `git push origin`): il branch corrente e il suo upstream (push.default «simple»);
 //   blocca se uno dei due è main.
-// - `--all`, `--branches` e `--mirror` pushano anche main: bloccati.
+// - `--all`, `--branches` e `--mirror` (anche abbreviate, come le accetta git) pushano anche main: bloccati.
 // Tag:
 // - `git tag` bloccato, tranne l'elenco (`git tag`, `git tag -l …`, `--contains`, `--points-at` …);
-// - `git push` con `--tags`, `--follow-tags` (anche da `push.followTags`), `tag <nome>`, `refs/tags/…` o un nome
-//   che nel repository esiste come tag e non come branch (anche senza la v, anche con `--delete`).
+// - `git update-ref` su `refs/tags/…`;
+// - `git push` con `--tags`, `--follow-tags` (anche abbreviate o da `push.followTags`), `tag <nome>`, `refs/tags/…`
+//   o un nome che nel repository esiste come tag e non come branch (anche senza la v, anche con `--delete`).
 // Release e tag su GitHub senza git:
 // - `gh release create|delete|delete-asset|edit|upload`;
 // - `gh api` con un metodo diverso da GET (esplicito, o POST implicito per i campi e `--input`) verso
-//   `repos/…/git/refs`, `repos/…/git/tags` e `repos/…/releases`, e le mutazioni GraphQL sui ref.
+//   `repos/…` o `repositories/<id>/` seguito da `git/refs`, `git/tags` o `releases`;
+// - `gh api graphql` con una mutazione sui ref, o con la richiesta in un file (non si può leggere qui).
 //   Le letture e le altre chiamate (per esempio l'apertura delle PR) restano libere.
-// Segue `cd <cartella>` e `git -C <cartella>` per sapere in quale repository gira il comando. Divide il comando in
-// pezzi su `&&`, `||`, `;`, `|`, `&` e a capo fuori dalle virgolette: il testo tra virgolette (per esempio la
-// descrizione di una PR) non viene preso per un comando.
+// Come legge il comando:
+// - lo divide su `&&`, `||`, `;`, `|`, `&`, parentesi e a capo fuori dalle virgolette: il testo tra virgolette
+//   (per esempio la descrizione di una PR) non viene preso per un comando;
+// - controlla anche i comandi dentro `$(…)`, i backtick, `bash|sh|zsh -c '…'` ed `eval`, e salta `env`,
+//   `command`, `nohup`, `nice`, `time`, `timeout` e il percorso del programma (`/usr/bin/git`);
+// - salta i commenti (`# …`) e i redirect (`> file`, `2>&1`); le righe di un heredoc le legge come comandi;
+// - segue `cd <cartella>` e `git -C <cartella>` per sapere in quale repository gira il comando.
+// Limiti noti: non legge `remote.<nome>.push` né le configurazioni scritte nello stesso comando prima del push.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 
 const PROTECTED_BRANCH = 'main';
+const MAX_NESTING = 5;
 
 function readHookInput() {
   try {
@@ -47,18 +55,33 @@ function blockTag(reason) {
   process.exit(2);
 }
 
+/** Fine di `$(…)` che inizia in `start` (subito dopo `$(`): indice della parentesi che la chiude. */
+function closingParen(command, start) {
+  let depth = 1;
+  for (let index = start; index < command.length; index += 1) {
+    if (command[index] === '(') depth += 1;
+    else if (command[index] === ')' && --depth === 0) return index;
+  }
+  return command.length;
+}
+
 /**
- * Divide il comando in comandi semplici, ognuno come elenco di parole, come farebbe la shell per quanto serve qui:
- * virgolette semplici e doppie, barra rovesciata, separatori `&&`, `||`, `;`, `|`, `&`, parentesi e a capo.
+ * Divide il comando in comandi semplici, ognuno come elenco di parole, come farebbe la shell per quanto serve qui.
+ * I testi di `$(…)` e dei backtick (anche tra virgolette doppie) tornano a parte, da controllare come comandi.
  */
-function parseCommands(command) {
+function parseShell(command) {
   const commands = [];
+  const nested = [];
   let current = [];
   let word = '';
   let inWord = false;
   let quote = null;
+  let skipNextWord = false;
   const endWord = () => {
-    if (inWord) current.push(word);
+    if (inWord) {
+      if (skipNextWord) skipNextWord = false;
+      else current.push(word);
+    }
     word = '';
     inWord = false;
   };
@@ -67,12 +90,32 @@ function parseCommands(command) {
     if (current.length > 0) commands.push(current);
     current = [];
   };
+  /** `$(…)` o backtick che iniziano in `index`: il testo va in `nested`; restituisce l'indice dell'ultimo carattere. */
+  const substitution = (index) => {
+    if (command[index] === '`') {
+      const end = command.indexOf('`', index + 1);
+      const stop = end === -1 ? command.length : end;
+      nested.push(command.slice(index + 1, stop));
+      return stop;
+    }
+    const end = closingParen(command, index + 2);
+    nested.push(command.slice(index + 2, end));
+    return end;
+  };
   for (let index = 0; index < command.length; index += 1) {
     const char = command[index];
-    if (quote) {
+    const startsSubstitution = char === '`' || (char === '$' && command[index + 1] === '(');
+    if (quote === "'") {
       if (char === quote) quote = null;
-      else if (quote === '"' && char === '\\' && index + 1 < command.length) word += command[++index];
       else word += char;
+    } else if (quote === '"') {
+      if (char === quote) quote = null;
+      else if (startsSubstitution) index = substitution(index);
+      else if (char === '\\' && index + 1 < command.length) word += command[++index];
+      else word += char;
+    } else if (startsSubstitution) {
+      index = substitution(index);
+      inWord = true;
     } else if (char === "'" || char === '"') {
       quote = char;
       inWord = true;
@@ -83,6 +126,25 @@ function parseCommands(command) {
         word += next;
         inWord = true;
       }
+    } else if (char === '#' && !inWord) {
+      // Commento fino a fine riga.
+      while (index + 1 < command.length && command[index + 1] !== '\n') index += 1;
+    } else if (char === '>' || char === '<') {
+      // Redirect: il numero davanti (2>) e il file dopo non sono argomenti; `>&1` e `2>&-` non hanno file.
+      if (inWord && /^\d+$/.test(word)) {
+        word = '';
+        inWord = false;
+      } else endWord();
+      let next = index + 1;
+      while (command[next] === '>' || command[next] === '<') next += 1;
+      if (command[next] === '&') {
+        next += 1;
+        while (/[\d-]/.test(command[next] ?? '')) next += 1;
+      } else {
+        if (command[next] === '|') next += 1;
+        skipNextWord = true;
+      }
+      index = next - 1;
     } else if (char === ' ' || char === '\t') {
       endWord();
     } else if ('\n;&|()'.includes(char)) {
@@ -93,7 +155,7 @@ function parseCommands(command) {
     }
   }
   endCommand();
-  return commands;
+  return { commands, nested };
 }
 
 /** Esegue git nella cartella indicata; null se fallisce (es. nessun upstream). */
@@ -108,7 +170,9 @@ function git(cwd, args) {
 const refExists = (cwd, ref) => git(cwd, ['show-ref', '--verify', '--quiet', ref]) !== null;
 /** Un nome scritto senza prefisso che nel repository è un tag e non un branch. */
 const isLocalTagName = (cwd, name) => name !== '' && !name.startsWith('refs/') && refExists(cwd, `refs/tags/${name}`) && !refExists(cwd, `refs/heads/${name}`);
-const isTrue = (value) => /^(true|yes|on|1|)$/i.test(value ?? 'false');
+const isTrue = (value) => /^(true|yes|on|1|)$/i.test(value);
+/** Opzione lunga scritta per intero o abbreviata, come la accetta git (almeno `--` più un carattere). */
+const isLongOption = (word, option) => word.length >= 3 && option.startsWith(word);
 
 /** refs/heads/main → main. */
 const branchName = (ref) => ref.replace(/^refs\/heads\//, '');
@@ -124,15 +188,23 @@ function checkPush(pushArgs, cwd, gitConfigs) {
   let deleting = false;
   for (let index = 0; index < pushArgs.length; index += 1) {
     const word = pushArgs[index] ?? '';
-    if (word === '--all' || word === '--mirror' || word === '--branches') blockMain(`\`git push ${word}\` pusherebbe anche ${PROTECTED_BRANCH}`);
-    if (word === '--tags' || word === '--follow-tags') blockTag(`\`git push ${word}\` pusherebbe i tag`);
-    if (word === '--delete' || word === '-d') deleting = true;
+    if (word.startsWith('--')) {
+      const pushesMain = ['--all', '--mirror', '--branches'].find((option) => isLongOption(word, option));
+      if (pushesMain) blockMain(`\`git push ${word}\` (${pushesMain}) pusherebbe anche ${PROTECTED_BRANCH}`);
+      if (isLongOption(word, '--tags') || isLongOption(word, '--follow-tags')) blockTag(`\`git push ${word}\` pusherebbe i tag`);
+      if (word.length >= 4 && '--delete'.startsWith(word)) deleting = true;
+    }
+    if (word === '-d') deleting = true;
     if (PUSH_OPTIONS_WITH_VALUE.has(word)) index += 1;
     else if (!word.startsWith('-')) positional.push(word);
   }
-  const followTagsOption = gitConfigs.find((config) => /^push\.followtags(=|$)/i.test(config));
-  const followTags = followTagsOption !== undefined ? (followTagsOption.split('=')[1] ?? '') : git(cwd, ['config', '--get', 'push.followTags']);
-  if (followTags !== null && isTrue(followTags)) blockTag('con `push.followTags` attivo `git push` pusherebbe anche i tag');
+  // push.followTags: dalle opzioni -c (basta un valore vero) o dalla configurazione del repository.
+  const followTagsValues = gitConfigs.filter((config) => /^push\.followtags(=|$)/i.test(config)).map((config) => config.split('=')[1] ?? '');
+  if (followTagsValues.length === 0) {
+    const configured = git(cwd, ['config', '--get', 'push.followTags']);
+    if (configured !== null) followTagsValues.push(configured);
+  }
+  if (followTagsValues.some(isTrue)) blockTag('con `push.followTags` attivo `git push` pusherebbe anche i tag');
 
   const [, ...refspecs] = positional;
   const currentBranch = git(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
@@ -160,8 +232,8 @@ function checkPush(pushArgs, cwd, gitConfigs) {
   }
 }
 
-/** Opzioni di `git tag` che lo mettono in modalità elenco. */
-const TAG_LIST_OPTION = /^(-l|--list|-n\d*|--contains|--no-contains|--points-at|--merged|--no-merged|--sort(=.*)?|--format(=.*)?|--column(=.*)?)$/;
+/** Opzioni di `git tag` che lo mettono in modalità elenco (--sort, --format e --column da sole no). */
+const TAG_LIST_OPTION = /^(-l|--list|-n\d*|--contains|--no-contains|--points-at|--merged|--no-merged)(=.*)?$/;
 /** Opzioni di `git tag` che creano, firmano, spostano o cancellano. */
 const TAG_WRITE_OPTION = /^(-[adsufmFe]+|--delete|--annotate|--sign|--no-sign|--local-user(=.*)?|--force|--message(=.*)?|--file(=.*)?|--edit|--create-reflog)$/;
 
@@ -178,9 +250,8 @@ function checkTag(tagArgs) {
 const RELEASE_WRITE_COMMANDS = new Set(['create', 'delete', 'delete-asset', 'edit', 'upload']);
 /** Opzioni di `gh api` che prendono un valore nella parola successiva (oltre a metodo, campi e --input). */
 const GH_API_OPTIONS_WITH_VALUE = new Set(['-H', '--header', '-q', '--jq', '-t', '--template', '--hostname', '-p', '--preview', '--cache']);
-const GH_API_FIELD_OPTIONS = new Set(['-f', '-F', '--field', '--raw-field']);
 /** Percorsi dell'API di GitHub su cui una scrittura crea o cambia tag, ref o release. */
-const PROTECTED_API_PATH = /^repos\/[^/]+\/[^/]+\/(git\/refs|git\/tags|releases)(\/|$)/;
+const PROTECTED_API_PATH = /^(repos\/[^/]+\/[^/]+|repositories\/[^/]+)\/(git\/refs|git\/tags|releases)(\/|$)/;
 const GRAPHQL_REF_MUTATION = /\b(createRef|updateRef|updateRefs|deleteRef)\b/;
 
 /** Controlla `gh release …` e `gh api …`. */
@@ -199,32 +270,32 @@ function checkGh(ghArgs) {
   if (subcommand !== 'api') return;
 
   let method = null;
-  let hasBody = false;
+  let hasInput = false;
   let endpoint = null;
+  /** Campi della richiesta; `typed` per -F/--field, che leggono un file con `=@`. */
   const fields = [];
   for (let index = 0; index < rest.length; index += 1) {
     const word = rest[index] ?? '';
     if (word === '-X' || word === '--method') method = rest[++index] ?? '';
     else if (word.startsWith('--method=')) method = word.slice('--method='.length);
     else if (/^-X./.test(word)) method = word.slice(2);
-    else if (GH_API_FIELD_OPTIONS.has(word)) {
-      hasBody = true;
-      fields.push(rest[++index] ?? '');
-    } else if (/^--(raw-)?field=/.test(word) || /^-[fF]./.test(word)) {
-      hasBody = true;
-      fields.push(word.replace(/^(--(raw-)?field=|-[fF])/, ''));
-    } else if (word === '--input') {
-      hasBody = true;
+    else if (word === '-f' || word === '--raw-field') fields.push({ value: rest[++index] ?? '', typed: false });
+    else if (word === '-F' || word === '--field') fields.push({ value: rest[++index] ?? '', typed: true });
+    else if (word.startsWith('--raw-field=') || /^-f./.test(word)) fields.push({ value: word.replace(/^(--raw-field=|-f)/, ''), typed: false });
+    else if (word.startsWith('--field=') || /^-F./.test(word)) fields.push({ value: word.replace(/^(--field=|-F)/, ''), typed: true });
+    else if (word === '--input') {
+      hasInput = true;
       index += 1;
-    } else if (word.startsWith('--input=')) hasBody = true;
+    } else if (word.startsWith('--input=')) hasInput = true;
     else if (GH_API_OPTIONS_WITH_VALUE.has(word)) index += 1;
     else if (!word.startsWith('-')) endpoint ??= word;
   }
   // Come gh: senza metodo esplicito, con campi o --input la richiesta è un POST.
-  const effectiveMethod = (method ?? (hasBody ? 'POST' : 'GET')).toUpperCase();
+  const effectiveMethod = (method ?? (hasInput || fields.length > 0 ? 'POST' : 'GET')).toUpperCase();
   const path = (endpoint ?? '').replace(/^https?:\/\/[^/]+/, '').replace(/^\//, '').replace(/\?.*$/, '');
   if (path === 'graphql') {
-    if (fields.some((field) => GRAPHQL_REF_MUTATION.test(field))) blockTag('`gh api graphql` con una mutazione sui ref creerebbe o modificherebbe un tag');
+    if (fields.some((field) => GRAPHQL_REF_MUTATION.test(field.value))) blockTag('`gh api graphql` con una mutazione sui ref creerebbe o modificherebbe un tag');
+    if (hasInput || fields.some((field) => field.typed && /^[^=]*=@/.test(field.value))) blockTag('`gh api graphql` con la richiesta in un file potrebbe creare o modificare un tag: qui non si può controllare');
     return;
   }
   if (PROTECTED_API_PATH.test(path) && effectiveMethod !== 'GET' && effectiveMethod !== 'HEAD') {
@@ -232,24 +303,66 @@ function checkGh(ghArgs) {
   }
 }
 
-const { tool_name: toolName, tool_input: toolInput = {}, cwd: startCwd = process.cwd() } = readHookInput();
-if (toolName !== 'Bash') process.exit(0);
+/** Programmi che ne lanciano un altro: si saltano, con le loro opzioni (e i valori di quelle indicate). */
+const WRAPPERS = new Map([
+  ['env', new Set(['-u', '--unset', '-C', '--chdir', '-S', '--split-string'])],
+  ['command', new Set()],
+  ['builtin', new Set()],
+  ['exec', new Set(['-a'])],
+  ['nohup', new Set()],
+  ['nice', new Set(['-n', '--adjustment'])],
+  ['time', new Set(['-f', '--format', '-o', '--output'])],
+  ['timeout', new Set(['-s', '--signal', '-k', '--kill-after'])],
+  ['sudo', new Set(['-u', '--user', '-g', '--group'])],
+]);
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
+const isAssignment = (word) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
 
-let cwd = startCwd;
-for (const command of parseCommands(String(toolInput.command ?? ''))) {
-  // Le assegnazioni davanti al comando (`X=1 git push …`) non contano.
-  let start = 0;
-  while (start < command.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(command[start] ?? '')) start += 1;
-  const tokens = command.slice(start);
-  if (tokens[0] === 'cd' && tokens[1]) {
+/** Toglie assegnazioni e wrapper davanti al programma vero. */
+function unwrap(command) {
+  let tokens = command;
+  for (;;) {
+    while (tokens.length > 0 && isAssignment(tokens[0] ?? '')) tokens = tokens.slice(1);
+    const name = basename(tokens[0] ?? '');
+    const optionsWithValue = WRAPPERS.get(name);
+    if (!optionsWithValue) return tokens;
+    let index = 1;
+    while (index < tokens.length && (tokens[index] ?? '').startsWith('-')) index += optionsWithValue.has(tokens[index] ?? '') ? 2 : 1;
+    if (name === 'timeout') index += 1; // la durata
+    tokens = tokens.slice(index);
+  }
+}
+
+let cwd = process.cwd();
+
+/** Controlla un testo di comandi, compresi quelli annidati, fino a MAX_NESTING livelli. */
+function checkCommandText(text, depth = 0) {
+  if (depth > MAX_NESTING) return;
+  const { commands, nested } = parseShell(text);
+  for (const inner of nested) checkCommandText(inner, depth + 1);
+  for (const command of commands) checkSimpleCommand(unwrap(command), depth);
+}
+
+function checkSimpleCommand(tokens, depth) {
+  const name = basename(tokens[0] ?? '');
+  if (name === 'cd' && tokens[1]) {
     cwd = resolve(cwd, tokens[1]);
-    continue;
+    return;
   }
-  if (tokens[0] === 'gh') {
+  if (SHELLS.has(name)) {
+    const scriptIndex = tokens.findIndex((word, index) => index > 0 && /^-[A-Za-z]*c[A-Za-z]*$/.test(word));
+    if (scriptIndex !== -1 && tokens[scriptIndex + 1] !== undefined) checkCommandText(tokens[scriptIndex + 1], depth + 1);
+    return;
+  }
+  if (name === 'eval') {
+    checkCommandText(tokens.slice(1).join(' '), depth + 1);
+    return;
+  }
+  if (name === 'gh') {
     checkGh(tokens.slice(1));
-    continue;
+    return;
   }
-  if (tokens[0] !== 'git') continue;
+  if (name !== 'git') return;
   let index = 1;
   let gitCwd = cwd;
   const gitConfigs = [];
@@ -259,7 +372,15 @@ for (const command of parseCommands(String(toolInput.command ?? ''))) {
     if (option === '-c') gitConfigs.push(tokens[index + 1] ?? '');
     index += GIT_OPTIONS_WITH_VALUE.has(option) ? 2 : 1;
   }
-  if (tokens[index] === 'push') checkPush(tokens.slice(index + 1), gitCwd, gitConfigs);
-  if (tokens[index] === 'tag') checkTag(tokens.slice(index + 1));
+  const subcommand = tokens[index];
+  const args = tokens.slice(index + 1);
+  if (subcommand === 'push') checkPush(args, gitCwd, gitConfigs);
+  if (subcommand === 'tag') checkTag(args);
+  if (subcommand === 'update-ref' && args.some((word) => word.startsWith('refs/tags/'))) blockTag('`git update-ref` su refs/tags/ creerebbe, sposterebbe o cancellerebbe un tag');
 }
+
+const { tool_name: toolName, tool_input: toolInput = {}, cwd: startCwd } = readHookInput();
+if (toolName !== 'Bash') process.exit(0);
+if (startCwd) cwd = startCwd;
+checkCommandText(String(toolInput.command ?? ''));
 process.exit(0);
