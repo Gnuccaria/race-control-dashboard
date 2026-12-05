@@ -1,7 +1,7 @@
 # Rilascio dell'app e pubblicazione del server
 
 Si fa **solo su richiesta esplicita di Niko**. Tag, push di tag, migrazioni online e deploy chiedono sempre conferma.
-La skill `/rilascio` (Fase 8 del piano) seguirà questa procedura.
+La skill `/rilascio` segue questa procedura e non parte finché nel piano è aperta la correzione sulla chiave di firma.
 
 ## Prima di tutto
 - `npm run check` verde sul commit da rilasciare, e la CI (`.github/workflows/ci.yml`) verde su `main`.
