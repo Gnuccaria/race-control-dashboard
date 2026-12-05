@@ -29,7 +29,6 @@ fn completed_page(title: &str, message: &str) -> String {
 
 fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;")
-        .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
 }
@@ -120,7 +119,7 @@ fn read_redirect_target(mut stream: TcpStream, completion_page: &str) -> Option<
         write_response(&mut stream, "200 OK", completion_page);
         Some(request_target)
     } else {
-        write_response(&mut stream, "404 Not Found", "");
+        write_response(&mut stream, "200 OK", "");
         None
     }
 }
