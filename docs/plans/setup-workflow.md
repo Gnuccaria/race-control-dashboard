@@ -200,7 +200,13 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [x] Commit e push
 
 ## Fase 7 · Hook di Claude Code
-- [ ] Hook `PreToolUse`: blocca le modifiche alle migrazioni già esistenti in `server/migrations/` (si aggiungono solo file nuovi), accanto a quello dei file segreti creato in Fase 0
+- [x] Hook `PreToolUse` (`.claude/hooks/protect-migrations.mjs`, regole in `protect-migrations-rules.mjs`): blocca le modifiche alle migrazioni già esistenti in `server/migrations/`, accanto a quello dei file segreti creato in Fase 0
+  - «esistente» = file `.sql` già su `origin/main` (senza git: tutti i file della cartella); una migrazione nata nel branch resta modificabile finché non è unita, crearne di nuove resta permesso
+  - Edit, Write, MultiEdit e NotebookEdit: si controlla il percorso
+  - terminale: stesso parser dell'hook dei segreti; si blocca ogni comando che può scrivere e nomina una migrazione esistente, la cartella o un jolly che ne trova una (`sed -i`, `rm`, `mv`, `cp` sopra, `>`/`>>`, `tee`, `truncate`, `git rm`/`mv`/`checkout`/`restore`, `find -delete`/`-exec`, `xargs` con i nomi dall'input), anche dopo `cd`; `rm -r`/`mv` di una cartella che le contiene (`server`, `.`); codice degli interpreti che le nomina. Consentiti letture (`cat`, `head`, `ls`, `diff`, `git diff`/`log`/`show`/`blame`, `grep`/`rg`, `find` senza azioni, `sed -n`), `git add`/`commit`, `wrangler` e la sorgente di `cp`
+  - comando non analizzabile: bloccato
+  - test in `.claude/hooks/protect-migrations.test.mjs` (65 casi della tabella, comandi non analizzabili, elenco da `origin/main` su un repository temporaneo, hook come processo, velocità: circa 11 µs per comando); prova a contrario fatta (con due regole rotte falliscono 10 test); prova dal vivo: Edit e `sed -i` su `0001` bloccati
+  - limiti che restano: i comandi che non nominano i file (`git reset --hard`, `git stash`, script che li aprono al loro interno), che comunque li riportano a una versione salvata in git; come per i segreti, il codice passato agli interpreti che nomina le migrazioni solo come testo (es. uno script Python che modifica un documento) è bloccato: per i documenti si usa lo strumento di modifica
 - [x] Affinare l'hook dei file segreti (`.claude/hooks/protect-secrets.mjs`, regole in `protect-secrets-rules.mjs`), anticipato dopo la Fase 3a: si controllano i percorsi dei file a cui si accede, non il testo dei comandi
   - il comando viene scomposto come fa la shell (virgolette, `$(…)`, backtick, heredoc, redirezioni); contano le parole usate come percorsi, anche con caratteri jolly e graffe
   - non contano le menzioni nel testo: messaggi di commit, `echo`, campi `-f` di `gh api`, testo cercato da `grep`/`rg`, heredoc passati a `cat`; i `$(…)` al loro interno sì
@@ -210,11 +216,11 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
   - test in `.claude/hooks/protect-secrets.test.mjs` (tutti i casi della tabella approvata da Niko, comandi non analizzabili, velocità: circa 3 µs per comando); prova a contrario fatta
   - limite che resta: `grep -r` su tutta la cartella e gli script che leggono i file al loro interno (regola «usa lo strumento di ricerca o `rg`» in `conoscenze-approvate.md`, punto 14)
   - il controllo dei push su `main` è invariato
-- [ ] Hook `PostToolUse` su file `.ts/.tsx` modificati: `eslint` sul solo file, con l'esito restituito all'agente
-- [ ] Hook di fine lavoro: `npm run typecheck:all` (veloce); i test completi restano alla CI e a `npm run check`
-- [ ] Permessi senza conferma per i comandi sicuri: `npm run lint|typecheck|typecheck:all|test:run|test:all|check`, `npx vitest run`, `git status|diff|log`
-- [ ] Verifica: una modifica a una migrazione esistente viene bloccata; `npm run check` verde
-- [ ] Commit e push
+- [x] Hook `PostToolUse` su file `.ts/.tsx` modificati (`.claude/hooks/lint-edited-file.mjs`): `eslint` sul solo file, circa 0,4 s; errori all'agente con codice 2, avvisi come contesto; niente `--fix` e niente formattazione (il progetto non usa Prettier). Test in `lint-edited-file.test.mjs`; prova dal vivo fatta
+- [x] Hook `Stop` (`.claude/hooks/typecheck-on-stop.mjs`): `npm run typecheck:all` (circa 8 s), solo se file `.ts/.tsx`, `tsconfig*` o `package.json` sono cambiati dall'ultimo typecheck riuscito (impronta in `node_modules/.cache/claude-hooks/`; senza modifiche 0,05 s). Rosso: blocca con codice 2 e passa gli errori; con `stop_hook_active` non blocca più (niente cicli) e avvisa Niko con `systemMessage`. Gira in parallelo all'hook Stop dell'ambiente cloud (commit e push), che usa lo stesso meccanismo. I test completi restano alla CI e a `npm run check`. Test in `typecheck-on-stop.test.mjs`; prova con il typecheck vero fatta
+- [x] Permessi senza conferma per i comandi sicuri (elenco approvato da Niko): `npm run check|lint|typecheck|typecheck:all|test:run|test:all|site:build`, `npm run test:run --prefix server`, `npx vitest run`, `npx eslint`, `npx tsc --noEmit`, `git status|diff|log|show|blame|rev-parse|merge-base|ls-files|fetch`, `git branch --show-current`, `gh pr view|checks|diff`, `gh run list|view`. Restano con conferma `gh api`, `rg`, `npm ci`, `npm run build`; aggiunto alle conferme `npm run desktop:dev:online`. Test in `.claude/hooks/settings.test.mjs`
+- [x] Verifica: una modifica a una migrazione esistente viene bloccata; `npm run check` verde
+- [x] Commit e push
 
 ## Fase 8 · Skill e subagent
 - [ ] Skill `/task` (dalla guida, `disable-model-invocation: true`), con un ultimo passo che fa push e apre (o aggiorna) la PR verso `main` con una descrizione standard: cosa cambia, come è verificato, cosa deve provare a mano Niko

@@ -33,7 +33,7 @@ const SAMPLE_PROTECTED_NAMES = ['.env', '.env.production', '.env.local', '.env.d
 
 const hasGlob = (text) => /[*?[]/.test(text);
 
-function globToRegExp(glob) {
+export function globToRegExp(glob) {
   let source = '';
   for (let index = 0; index < glob.length; index++) {
     const char = glob[index];
@@ -75,7 +75,7 @@ export function nameCouldBeProtected(name) {
 }
 
 /** Espande le graffe semplici: `.env{,.production}` → `.env`, `.env.production`. */
-function expandBraces(text, budget = { left: 64 }) {
+export function expandBraces(text, budget = { left: 64 }) {
   const match = /\{([^{}]*,[^{}]*)\}/.exec(text);
   if (!match || budget.left <= 0) return [text];
   return match[1].split(',').flatMap((option) => {

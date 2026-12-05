@@ -3,7 +3,48 @@
   "permissions": {
     "allow": [
       "Bash(git push origin claude/*)",
-      "Bash(git push -u origin claude/*)"
+      "Bash(git push -u origin claude/*)",
+      "Bash(npm run check)",
+      "Bash(npm run lint)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run typecheck:all)",
+      "Bash(npm run test:run)",
+      "Bash(npm run test:all)",
+      "Bash(npm run site:build)",
+      "Bash(npm run test:run --prefix server)",
+      "Bash(npm run test:run --prefix server *)",
+      "Bash(npx vitest run)",
+      "Bash(npx vitest run *)",
+      "Bash(npx eslint *)",
+      "Bash(npx tsc -b --noEmit)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx tsc --noEmit *)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log)",
+      "Bash(git log *)",
+      "Bash(git show)",
+      "Bash(git show *)",
+      "Bash(git blame)",
+      "Bash(git blame *)",
+      "Bash(git branch --show-current)",
+      "Bash(git rev-parse *)",
+      "Bash(git merge-base *)",
+      "Bash(git ls-files *)",
+      "Bash(git fetch)",
+      "Bash(git fetch *)",
+      "Bash(gh pr view)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff)",
+      "Bash(gh pr diff *)",
+      "Bash(gh run list)",
+      "Bash(gh run list *)",
+      "Bash(gh run view)",
+      "Bash(gh run view *)"
     ],
     "deny": [
       "Read(**/.env.production)",
@@ -35,7 +76,8 @@
       "Bash(npx wrangler d1 * --remote*)",
       "Bash(wrangler d1 * --remote*)",
       "Bash(npx wrangler secret*)",
-      "Bash(wrangler secret*)"
+      "Bash(wrangler secret*)",
+      "Bash(npm run desktop:dev:online*)"
     ]
   },
   "hooks": {
@@ -61,6 +103,43 @@
             "timeout": 10,
             "onFailure": "block",
             "statusMessage": "Controllo dei push su main"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-migrations.mjs\"",
+            "timeout": 10,
+            "onFailure": "block",
+            "statusMessage": "Controllo delle migrazioni esistenti"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-edited-file.mjs\"",
+            "timeout": 30,
+            "statusMessage": "eslint sul file modificato"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/typecheck-on-stop.mjs\"",
+            "timeout": 120,
+            "statusMessage": "Typecheck a fine lavoro"
           }
         ]
       }
