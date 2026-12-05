@@ -1,5 +1,5 @@
-// Controlli sulle configurazioni: vite.config.ts (installer e server locale) e permessi HTTP di Tauri.
-import { readFileSync } from 'node:fs';
+// Controlli sulle configurazioni: vite.config.ts (installer e server locale), permessi HTTP di Tauri e installazioni npm nei workflow.
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -74,5 +74,28 @@ describe('permessi HTTP di Tauri', () => {
     expect(startLocalApp).toContain('src-tauri/tauri.local.conf.json');
     expect(JSON.stringify(packageJson.scripts)).not.toContain('tauri.local.conf.json');
     expect(releaseWorkflow).not.toContain('tauri.local.conf.json');
+  });
+});
+
+describe('installazioni npm nei workflow', () => {
+  const workflowFiles = readdirSync(join(dirname(fileURLToPath(import.meta.url)), '../.github/workflows'))
+    .filter((name) => /\.ya?ml$/.test(name));
+  const workflowLines = workflowFiles.flatMap((name) =>
+    readText(`../.github/workflows/${name}`)
+      .split('\n')
+      .map((line, index) => ({ where: `${name}:${index + 1}`, line })),
+  );
+
+  it('ogni npm ci ha --ignore-scripts', () => {
+    const npmCiLines = workflowLines.filter(({ line }) => /\bnpm ci\b/.test(line));
+    // Senza righe trovate il test passerebbe a vuoto: almeno quelle di ci.yml devono esserci.
+    expect(npmCiLines.length).toBeGreaterThan(0);
+    const withoutFlag = npmCiLines.filter(({ line }) => !line.includes('--ignore-scripts')).map(({ where }) => where);
+    expect(withoutFlag).toEqual([]);
+  });
+
+  it('nessun npm install, da cui gli script di installazione rientrerebbero', () => {
+    const npmInstallLines = workflowLines.filter(({ line }) => /\bnpm install\b/.test(line)).map(({ where }) => where);
+    expect(npmInstallLines).toEqual([]);
   });
 });
