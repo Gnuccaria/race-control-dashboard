@@ -24,6 +24,12 @@ Come Organizzazione (Niko, che rilascia l'app) voglio che la chiave di firma si 
 5. L'avvio a mano del workflow fa **solo la prova**: compila, firma, controlla e non pubblica. Le release vere partono solo dal tag `vX.Y.Z`.
 6. Stessa chiave di oggi: Niko ha il file della chiave privata e la password (verificato il 5/12/2026 con il confronto della chiave pubblica e una firma di prova in locale). I segreti si reinseriscono nell'environment, poi si cancellano quelli a livello di repository, prima del merge.
 7. Dopo averla inserita nell'environment, la chiave privata esce dalla cartella del progetto e va in un gestore di password o su un supporto offline, insieme alla password.
+8. I tag `v*` li possono creare, spostare e cancellare solo gli amministratori del repository, cioè Niko (Tag ruleset). Il workflow controlla anche che il commit del tag sia su `main`, per fermare gli errori.
+
+## Limiti
+- La separazione protegge **la chiave**, non **l'installer**. Se una dipendenza compromessa alterasse la compilazione, il risultato verrebbe comunque firmato dopo l'approvazione: Niko approva il rilascio di un commit, non può controllare il contenuto dell'installer.
+- Contro questo le difese restano quelle a monte della firma: dipendenze fissate dai lockfile con le loro impronte, `npm ci --ignore-scripts` e CI obbligatoria, sia per le PR verso `main` sia prima di ogni rilascio. I build script di Cargo fanno parte della compilazione Rust e restano.
+- Il controllo del commit su `main` (criterio 13) serve contro gli errori, non contro chi ha accesso in scrittura: la protezione vera dei tag è la regola del Tag ruleset.
 
 ## Criteri di accettazione
 1. Dato un tag `vX.Y.Z` uguale alla versione di `package.json`, quando parte «Installer desktop», allora la CI completa gira prima di tutto, e se non è verde non parte nient'altro (come oggi).
@@ -53,7 +59,19 @@ Come Organizzazione (Niko, che rilascia l'app) voglio che la chiave di firma si 
     - la firma e il controllo della firma con una coppia di chiavi generata dentro il test, compreso il rifiuto di una firma fatta con un'altra chiave o di un file modificato dopo la firma;
     - la struttura di `latest.json`;
     - nel workflow: environment solo nel job di firma, segreti di firma solo lì, permesso di scrittura solo nella pubblicazione, `--ignore-scripts` su ogni `npm ci`, pubblicazione solo per i tag;
-    - che la versione della CLI di Tauri del mini progetto di firma sia la stessa dell'app.
+    - che la versione della CLI di Tauri del mini progetto di firma sia la stessa dell'app;
+    - il controllo del criterio 13, su un repository git temporaneo: un tag su un commit di `main` passa, un tag su un commit fuori da `main` si ferma.
+13. Dato un tag, prima della compilazione (e quindi prima della firma), allora il workflow controlla che il commit del tag sia contenuto in `origin/main`. Se non lo è, si ferma con un messaggio chiaro: «Il tag vX.Y.Z punta al commit … che non è su main: i rilasci si fanno solo da main aggiornato».
+14. Dato un tag o un avvio a mano, allora il primo job scrive nel riepilogo dell'esecuzione l'evento, la ref (tag o branch), il commit, la versione di `package.json` e l'environment che userà la firma, così Niko li vede prima di approvare.
+15. Dato il job di pubblicazione, allora crea la release solo su un tag che esiste già (`gh release create --verify-tag`): non crea mai tag da sé.
+
+## Prima di approvare (Niko)
+Quando il job di firma chiede l'approvazione, nella pagina dell'esecuzione (e nel riepilogo del criterio 14) controllare:
+- **Rilascio:** evento `push`, ref uguale al tag `vX.Y.Z` appena creato e versione uguale a quella del rilascio; environment `firma-rilascio`.
+- **Prova B:** evento `workflow_dispatch`, ref `main`; environment `firma-rilascio`.
+- **Prova A:** evento `workflow_dispatch`, ref uguale al branch della PR; environment `firma-prova`.
+
+Se l'esecuzione parte da altro (un altro tag, un altro branch, un evento inatteso, un'esecuzione che non hai avviato tu), **Reject**. La stessa regola va in `docs/rilascio.md`.
 
 ## Casi limite ed errori
 - Niko non approva o rifiuta: il job di firma non parte, e non si firma e non si pubblica nulla. Dopo 30 giorni GitHub chiude l'attesa da solo. Si ricomincia rifacendo il tag, chiedendo conferma.
@@ -61,7 +79,9 @@ Come Organizzazione (Niko, che rilascia l'app) voglio che la chiave di firma si 
 - Firma che non corrisponde alla chiave pubblica delle app (per esempio la chiave sbagliata in `firma-rilascio`): il controllo del criterio 5 ferma il workflow prima della pubblicazione. Senza questo controllo, le app installate rifiuterebbero l'aggiornamento.
 - Una dipendenza nuova che ha bisogno di uno script di installazione: la CI di quella PR fallisce, e si decide lì, non al rilascio.
 - Avvio a mano da un branch diverso da `main` e da `claude/*`: l'environment `firma-prova` non lo permette, e il job di firma non parte.
-- Tag pubblicato da un commit che non è su `main`: l'environment `firma-rilascio` accetta i tag `v*`, quindi resta la regola di `docs/rilascio.md` (si tagga da `main` aggiornato). L'approvazione di Niko è il controllo finale.
+- Tag pubblicato da un commit che non è su `main`: il workflow si ferma prima della compilazione (criterio 13).
+- Tag creato, spostato o cancellato da chi non è amministratore: lo rifiuta GitHub (Tag ruleset).
+- Push del tag dalla sessione dell'agente: passa solo se GitHub lo riconosce come fatto da un amministratore. Se viene rifiutato, il tag lo crea Niko dal suo PC con gli stessi due comandi (`git tag vX.Y.Z` da `main` aggiornato, poi `git push origin vX.Y.Z`). Si verifica al primo rilascio, e `docs/rilascio.md` deve prevedere le due strade.
 - Release con lo stesso tag già esistente: la pubblicazione fallisce e non sovrascrive nulla.
 - Artifact scaduti tra compilazione e approvazione (oltre 7 giorni): la firma fallisce e si rifà il tag.
 
@@ -83,8 +103,8 @@ Come Organizzazione (Niko, che rilascia l'app) voglio che la chiave di firma si 
 - `.github/workflows/desktop-release.yml`: tre job al posto di `build-windows`, modalità prova sull'avvio a mano, controllo tag/versione.
 - `.github/workflows/ci.yml`: `--ignore-scripts` su ogni `npm ci`.
 - `src-tauri/tauri.release.conf.json`: compilazione senza firma.
-- Nuovi: il mini progetto della CLI di Tauri (`package.json` e `package-lock.json`), lo script che firma, controlla e prepara `latest.json`, e i relativi test.
-- `docs/rilascio.md`: approvazione nel job di firma, environment al posto dei segreti di repository, modalità prova, dove sta la chiave.
+- Nuovi: il mini progetto della CLI di Tauri (`package.json` e `package-lock.json`), lo script che controlla tag, versione e commit su `main`, lo script che firma, controlla e prepara `latest.json`, e i relativi test.
+- `docs/rilascio.md`: approvazione nel job di firma e cosa controllare prima di approvare, environment al posto dei segreti di repository, Tag ruleset e push del tag (dalla sessione o dal PC di Niko), modalità prova, dove sta la chiave.
 - `docs/decisioni/`: nuova decisione 0008 sulla firma separata e l'approvazione; 0007 rimanda a 0008.
 - `CLAUDE.md`: la riga sul rilascio cita l'approvazione nella firma.
 - La skill `/rilascio` rimanda già a `docs/rilascio.md`; il blocco sulla casella della Fase 9 resta finché Niko non la spunta.
@@ -92,27 +112,41 @@ Come Organizzazione (Niko, che rilascia l'app) voglio che la chiave di firma si 
 ## Cosa deve fare Niko su GitHub, e quando
 Una volta sola. Dopo, a ogni rilascio, basta un clic su «Approve» quando il job di firma lo chiede. Le PR normali non chiedono niente.
 
-**Prima del merge, con la PR aperta e la CI verde:**
+**Subito, prima di qualsiasi cancellazione:**
+
+0. Verificare di avere chiave privata e password salvate in un posto sicuro fuori da GitHub (gestore di password o supporto offline), e di poterle aprire da lì. Senza questa copia non si cancella nessun segreto.
+
+**Prima del merge della PR del workflow (in qualsiasi momento, anche subito):**
+
+T. Tag ruleset sui tag di rilascio: Settings → Rules → Rulesets → New ruleset → **New tag ruleset**.
+   - Ruleset name: `Tag di rilascio`.
+   - Enforcement status: **Active**.
+   - Bypass list: Add bypass → **Repository admin**, modalità **Always allow**. In un repository personale GitHub propone i ruoli e non le singole persone: l'unico amministratore è Niko. Non aggiungere altri ruoli (Maintain, Write) né deploy key.
+   - Target tags: Add target → **Include by pattern** → `v*`.
+   - Rules: spuntare **Restrict creations**, **Restrict updates** e **Restrict deletions**; lasciare spuntato **Block force pushes**. Nient'altro.
+   - Create. Da lì in poi solo un amministratore può creare, spostare o cancellare un tag `v*`.
+
+**Prima del merge, con la PR del workflow aperta e la CI verde:**
 1. Chiave di prova: sul PC, fuori dalla cartella del progetto, `npm run tauri -- signer generate -w <percorso fuori dal progetto>`, con una password nuova.
 2. Environment `firma-prova` (Settings → Environments → New environment):
    - Required reviewers: Niko.
    - Deployment branches and tags: «Selected», regola `claude/*`.
    - Secrets: `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` della chiave di prova.
    - Variable: `TAURI_SIGNING_PUBLIC_KEY`, la chiave pubblica di prova.
-3. Prova A: Actions → «Installer desktop» → Run workflow sul branch della PR, poi approvare. Esito atteso nella «Prova manuale».
+3. Prova A: Actions → «Installer desktop» → Run workflow sul branch della PR, poi approvare dopo i controlli di «Prima di approvare». Esito atteso nella «Prova manuale».
 4. Environment `firma-rilascio`:
    - Required reviewers: Niko.
    - «Prevent self-review» spento: Niko è l'unico revisore ed è anche chi avvia il rilascio.
    - «Allow administrators to bypass configured protection rules» spento.
    - Deployment branches and tags: «Selected», tag `v*` e branch `main`.
    - Secrets: `TAURI_SIGNING_PRIVATE_KEY` (il contenuto del file della chiave privata attuale) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-5. Spostare la chiave privata fuori dalla cartella del progetto: file e password in un gestore di password o su un supporto offline. Prima di togliere il file dal progetto, controllare di poterlo aprire dalla nuova posizione e che la password sia salvata. Il `.key.pub` può restare.
+5. Togliere la chiave privata dalla cartella del progetto, ora che la copia del passo 0 è al sicuro. Il `.key.pub` può restare.
 6. Cancellare i segreti a livello di repository `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (Settings → Secrets and variables → Actions → Repository secrets). La variabile `VITE_CREW_API_URL` resta.
 
 **Merge della PR** (Niko).
 
 **Dopo il merge, prima del primo rilascio vero:**
-7. Prova B: Run workflow da `main`, poi approvare. Esito atteso nella «Prova manuale».
+7. Prova B: Run workflow da `main`, poi approvare dopo i controlli di «Prima di approvare». Esito atteso nella «Prova manuale».
 8. Pulizia: cancellare l'environment `firma-prova` e la chiave di prova dal PC.
 9. Spuntare la casella «Correzione sulla chiave di firma» della Fase 9 con una PR. Solo da lì `/rilascio` riparte.
 
@@ -130,5 +164,4 @@ I segreti si possono reinserire o aggiornare quando si vuole, dalla copia nel ge
 - **Primo rilascio vero** (con `/rilascio`, dopo la casella spuntata): release `vX.Y.Z` pubblicata con i tre file, e l'app v1.0.1 installata sul PC si aggiorna al prossimo avvio.
 
 ## Domande aperte
-- Senza chiave, `tauri build` con l'installer NSIS: basta togliere `createUpdaterArtifacts`, o serve un'altra impostazione? Da chiarire nel primo task, con la prova A come verifica finale.
-- Nome dell'installer: oggi la release ha `Race.Control.Dashboard_1.0.1_x64-setup.exe` (GitHub sostituisce gli spazi con i punti). L'`url` di `latest.json` deve usare il nome che avrà il file nella release: da fissare nel piano e controllare con un test.
+Nessuna. Le due domande sulla compilazione senza chiave e sul nome dell'installer sono risolte in `docs/plans/firma-rilascio.md`, nella sezione «Domande della spec, risolte».
