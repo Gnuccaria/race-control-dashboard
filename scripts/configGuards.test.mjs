@@ -86,16 +86,34 @@ describe('installazioni npm nei workflow', () => {
       .map((line, index) => ({ where: `${name}:${index + 1}`, line })),
   );
 
+  // npm ci e i suoi alias (cit, install-ci-test), con uno o più spazi.
+  const npmCiCommand = /\bnpm\s+(ci|cit|install-ci-test)\b/;
+  // Il flag vale solo da solo: --ignore-scripts=false riattiverebbe gli script.
+  const ignoreScriptsFlag = /--ignore-scripts(?![=\w-])/;
+  // npm install e gli altri comandi che lanciano gli script di installazione.
+  const npmInstallCommand = /\bnpm\s+(i|install|add|it|install-test|rebuild)\b/;
+
   it('ogni npm ci ha --ignore-scripts', () => {
-    const npmCiLines = workflowLines.filter(({ line }) => /\bnpm ci\b/.test(line));
+    const npmCiLines = workflowLines.filter(({ line }) => npmCiCommand.test(line));
     // Senza righe trovate il test passerebbe a vuoto: almeno quelle di ci.yml devono esserci.
     expect(npmCiLines.length).toBeGreaterThan(0);
-    const withoutFlag = npmCiLines.filter(({ line }) => !line.includes('--ignore-scripts')).map(({ where }) => where);
+    const withoutFlag = npmCiLines.filter(({ line }) => !ignoreScriptsFlag.test(line)).map(({ where }) => where);
     expect(withoutFlag).toEqual([]);
   });
 
   it('nessun npm install, da cui gli script di installazione rientrerebbero', () => {
-    const npmInstallLines = workflowLines.filter(({ line }) => /\bnpm install\b/.test(line)).map(({ where }) => where);
+    const npmInstallLines = workflowLines.filter(({ line }) => npmInstallCommand.test(line)).map(({ where }) => where);
     expect(npmInstallLines).toEqual([]);
+  });
+
+  it('le espressioni riconoscono le varianti che aggirerebbero il controllo', () => {
+    for (const line of ['npm ci', 'npm  ci --prefix server', 'npm cit', 'npm install-ci-test']) expect(npmCiCommand.test(line)).toBe(true);
+    expect(ignoreScriptsFlag.test('npm ci --ignore-scripts --no-audit')).toBe(true);
+    expect(ignoreScriptsFlag.test('npm ci --ignore-scripts')).toBe(true);
+    expect(ignoreScriptsFlag.test('npm ci --ignore-scripts=false')).toBe(false);
+    for (const line of ['npm install', 'npm  install x', 'npm i x', 'npm add x', 'npm it', 'npm install-test', 'npm rebuild']) {
+      expect(npmInstallCommand.test(line)).toBe(true);
+    }
+    for (const line of ['npm init', 'npm run check', 'npm ci --ignore-scripts']) expect(npmInstallCommand.test(line)).toBe(false);
   });
 });
