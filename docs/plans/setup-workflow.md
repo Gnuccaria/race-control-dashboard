@@ -178,10 +178,13 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [x] Commit, push e PR
 
 ### PR 3 · Rust (dopo la Fase 6, quando la CI esegue `cargo test`)
-- [ ] Ritorno OAuth (`src-tauri/src/discord_oauth_redirect.rs`, modulo `#[cfg(test)]` in fondo al file, approvato da Niko): il percorso di ritorno passa invariato al frontend con `code`, `state` o `error` (in Rust non si leggono: li legge il codice TypeScript); altri percorsi → 404 e l'attesa continua; richiesta malformata ignorata; pagina finale con l'HTML reso innocuo
-- [ ] Il controllo «si apre solo l'indirizzo di Discord» è nel backlog: richiede di rifattorizzare il comando Tauri
-- [ ] Verifica: `cargo test` verde in CI; prova a contrario
-- [ ] Commit, push e PR
+- [x] Ritorno OAuth (`src-tauri/src/discord_oauth_redirect.rs`, modulo `#[cfg(test)]` in fondo al file, approvato da Niko): il percorso di ritorno passa invariato al frontend con `code`, `state` o `error` (in Rust non si leggono: li legge il codice TypeScript); altri percorsi → 404 e l'attesa continua; richiesta malformata ignorata; pagina finale con l'HTML reso innocuo
+- [x] Il controllo «si apre solo l'indirizzo di Discord» è nel backlog: richiede di rifattorizzare il comando Tauri
+  - 16 test su connessioni locali vere (`read_redirect_target`, `completed_page`, `escape_html`); l'apertura del browser in `wait_for_redirect` non si prova: si prova ciò che il ciclo fa a ogni connessione (`None` = l'attesa continua)
+- [x] Prova a contrario (commit temporaneo, poi revert): `<` non più reso innocuo e 200 al posto di 404 → job rust rosso con i 3 test attesi (esecuzione 47528944743)
+- [x] Comportamenti sospetti: riferiti a Niko, nessuno nei documenti
+- [x] Verifica: `cargo test` verde in CI
+- [x] Commit, push e PR
 
 ## Fase 6 · CI su GitHub Actions
 - [x] Workflow `ci.yml` su **ogni push** e su **ogni Pull Request verso `main`** (evento `pull_request`, mai `pull_request_target`): `npm ci` (radice e `server`), `npm run check`, build del sito, `cargo test` (Linux)
