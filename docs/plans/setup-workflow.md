@@ -192,8 +192,9 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [x] Il rilascio (`desktop-release.yml`) parte solo se la CI dello stesso commit è verde: chiama `ci.yml` con `forza_rust` e `build-windows` ha `needs: ci`; `npm install` → `npm ci`
 - [ ] Dopo il merge (Niko): in «Protezione main» attivare «Require status checks to pass» con il controllo «CI completata»
 - [x] (Anticipata nella Fase 4) Regola in `CLAUDE.md`: a fine lavoro push sul proprio branch e apertura (o aggiornamento) di una PR verso `main` con `gh`; titolo in italiano; descrizione con link alla spec (se c'è), cosa cambia, come è stato verificato, cosa deve provare a mano Niko; mai il merge. Nelle sessioni cloud `gh pr` non funziona (GraphQL bloccato): si usa `gh api repos/Gnuccaria/race-control-dashboard/pulls`
-- [ ] Verifica: la CI gira verde sul branch
-- [ ] Commit e push
+- [x] Verifica: la CI gira verde sul branch, senza Rust (esecuzione 47523095958: Node 2 min, Rust saltato) e con Rust (47523711436: `cargo test` 2 min a cache vuota)
+  - prova a contrario: commit temporaneo con lint e Rust rotti apposta → «CI completata» rossa (47523358421, errore di lint ed `E0308`), poi revert
+- [x] Commit e push
 
 ## Fase 7 · Hook di Claude Code
 - [ ] Hook `PreToolUse`: blocca le modifiche alle migrazioni già esistenti in `server/migrations/` (si aggiungono solo file nuovi), accanto a quello dei file segreti creato in Fase 0
