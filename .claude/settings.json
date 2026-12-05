@@ -63,6 +63,18 @@
             "statusMessage": "Controllo dei push su main"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-migrations.mjs\"",
+            "timeout": 10,
+            "onFailure": "block",
+            "statusMessage": "Controllo delle migrazioni esistenti"
+          }
+        ]
       }
     ]
   }
