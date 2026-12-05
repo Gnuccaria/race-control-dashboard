@@ -48,7 +48,7 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 - La penalità dei cambi pilota la calcola sempre il server (coefficiente 2,5, margine 2 s); quella mandata dall'app non conta.
 - Date e orari di gare, qualifiche e proteste sono in ora italiana (`shared/raceSchedule.ts`). La sessione di una protesta (qualifiche o gara) si deduce dall'orario di invio.
 - L'equipaggio di chi scrive dal sito si riconosce dal ruolo Discord collegato nella scheda dell'equipaggio; se manca, dal nome del ruolo «#N …».
-- Schema del database: sempre una migrazione nuova `server/migrations/00NN_descrizione.sql` (numero successivo). Le migrazioni esistenti non si modificano mai.
+- Schema del database: sempre una migrazione nuova `server/migrations/00NN_descrizione.sql` (numero successivo). Le migrazioni esistenti non si modificano mai (quelle già su `main` le blocca un hook).
 - Endpoint nuovo: rotta in `server/src/app.ts`, `withAccess(checkMembership, ruolo, gestore)` (`server/src/auth/authorizeRequest.ts`) per l'app oppure `authorizeSiteMember` per il sito, codice d'errore nuovo sia in `ERROR_KIND_BY_SERVER_CODE` sia in `messages.serverErrors` (4 lingue), test in `server/test/`. Vedi anche le trappole qui sotto.
 - Il README è il manuale per gli utenti: va aggiornato a ogni funzionalità visibile.
 
@@ -62,6 +62,7 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 ## Regole di lavoro
 - Prima di modificare codice leggi i file coinvolti; per i task non banali proponi un piano e aspetta conferma.
 - Non dichiarare che qualcosa funziona prima che `npm run check` sia verde (e la build, se il cambiamento la tocca).
+- Hook del progetto (`.claude/settings.json`, codice e test in `.claude/hooks/`): eslint sul file `.ts/.tsx` dopo ogni modifica, `typecheck:all` a fine lavoro se sono cambiati file TypeScript, blocco di file segreti, push su `main` e migrazioni esistenti. Non sostituiscono `npm run check` prima della PR. Gli errori che restituiscono vanno corretti, non aggirati; per i documenti che nominano file protetti o migrazioni usare lo strumento di modifica, non script.
 - Non modificare i test esistenti per farli passare: se un test sembra sbagliato, segnalalo.
 - Nei test aspetta il dato che serve (l'opzione, il valore caricato), non solo il controllo che lo conterrà: per i menu `src/test/chooseLoadedOption.ts`. Non alzare i timeout.
 - Niente dipendenze nuove senza chiedere. Niente modifiche fuori dall'ambito del task: annotale come suggerimenti.
