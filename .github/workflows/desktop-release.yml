@@ -7,6 +7,9 @@
 #   Secrets:   TAURI_SIGNING_PRIVATE_KEY (contenuto del file della chiave privata creata con `npx tauri signer generate`)
 #              TAURI_SIGNING_PRIVATE_KEY_PASSWORD (la password scelta per la chiave)
 #   Variables: VITE_CREW_API_URL (indirizzo del server su Cloudflare)
+#
+# Prima dell'installer gira la CI completa (ci.yml, Rust compreso) sullo stesso commit: se non è verde,
+# la release non esce. Le azioni sono fissate all'hash del commit (il commento dice la versione).
 name: Installer desktop
 
 on:
@@ -14,25 +17,38 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    with:
+      forza_rust: true
+
   build-windows:
+    needs: ci
+    # Solo questo job scrive: crea la release e carica l'installer.
     permissions:
       contents: write
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # branch stable
+        with:
+          toolchain: stable
 
       - name: Dipendenze npm
         run: npm install
 
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Indirizzo del server su Cloudflare (in GitHub: Settings → Secrets and variables → Actions → Variables).
