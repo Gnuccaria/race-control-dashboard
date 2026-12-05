@@ -60,8 +60,9 @@ Niente dipendenze nuove senza chiedere. Le modifiche fuori dall'ambito del task 
 2. Commit piccoli, messaggi in italiano che dicano il perché, con le righe di attribuzione richieste dalla sessione.
 3. `git push -u origin <branch>`.
 4. Apri la PR con l'API (`gh pr` non funziona):
-   `gh api repos/Gnuccaria/race-control-dashboard/pulls -f title=… -f head=<branch> -f base=main -f body=…`.
-   Se la PR del branch esiste già, aggiorna la descrizione con `gh api -X PATCH …/pulls/<numero> -f body=…`.
+   `gh api repos/Gnuccaria/race-control-dashboard/pulls -f title=… -f head=<branch> -f base=main -F body=@<file>`.
+   Se la PR del branch esiste già, aggiorna la descrizione con `gh api -X PATCH …/pulls/<numero> -F body=@<file>`.
+   La descrizione va scritta in un file della cartella temporanea della sessione e passata con `-F body=@<file>`, mai in linea: le regole che vietano all'agente tag e release leggono il testo del comando, e una descrizione che parla di release o di tag le farebbe scattare.
    Titolo in italiano. Descrizione con queste sezioni:
    - **Cosa cambia**
    - **Come è verificato** (comandi eseguiti e risultato, test aggiunti)
