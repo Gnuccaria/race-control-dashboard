@@ -22,4 +22,3 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("errore durante l'avvio dell'applicazione");
 }
-const _CI_CHECK: u8 = "prova a contrario";

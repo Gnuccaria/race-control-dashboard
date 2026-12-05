@@ -26,4 +26,3 @@ createRoot(rootElement).render(
     <App />
   </StrictMode>,
 );
-const unusedForCiCheck = 1;
