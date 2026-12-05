@@ -49,8 +49,8 @@ jobs:
 
       - name: Dipendenze (radice e server)
         run: |
-          npm ci --no-audit --no-fund
-          npm ci --prefix server --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --prefix server --no-audit --no-fund
 
       - name: Lint, tipi e test (npm run check)
         run: npm run check
