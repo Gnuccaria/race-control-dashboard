@@ -16,6 +16,12 @@ Lavori decisi ma non ancora pianificati. Quando uno parte, diventa una spec in `
   - Minori, da sapere: `invalid-request` sul profilo viene riprovato tre volte; token salvati illeggibili restano in `localStorage` (si risulta usciti).
 - [ ] **Test del controllo «si apre solo l'indirizzo di Discord»** (dalla Fase 5, PR 3): oggi il controllo del prefisso `https://discord.com/oauth2/authorize?` sta dentro il comando Tauri `authorize_in_browser`, che richiede una finestra, e non si prova senza rifattorizzare. Spostarlo in una funzione a sé e provarla con `cargo test`.
 
+## Accesso e ruoli
+- [ ] **README, per gli amministratori: la revoca di un ruolo non è immediata.** Il server ricorda per 5 minuti l'esito del controllo dei ruoli Discord, quindi chi perde il ruolo può usare la sua parte dell'app ancora per qualche minuto. Da sapere, non da correggere: spiegarlo nella sezione «Accesso e ruoli» del README.
+
+## Domande per la lega
+- [ ] **Chi decide penalità e reprimende?** Oggi solo il ruolo Organizzazione. Chiedere alla lega se devono poterle decidere anche Direzione Gara o Commissari Sportivi; se sì, diventa un task con la modifica dei ruoli nel server e nell'app.
+
 ## Avanzi da pulire (punto 25)
 - [x] Script non usati in `scripts/` (`prepareLocalServer.mjs`, `ensureSiteBuild.mjs`, `startOnlineApp.mjs`): riusati nella Fase 3a (`server:dev`, `seed:local`, `desktop:dev:online`), nessuno da cancellare.
 

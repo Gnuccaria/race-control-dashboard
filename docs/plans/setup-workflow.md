@@ -223,6 +223,7 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [ ] Commit e push
 
 ## Fase 9 · Prima funzionalità con il metodo completo
+Prime funzionalità: le correzioni di sicurezza registrate negli advisory privati, in ordine di gravità. Nessun rilascio prima della correzione sulla chiave di firma.
 - [ ] Da qui in poi un branch per funzionalità, creato da `main` aggiornato
 - [ ] Scegliere una funzionalità piccola dal backlog (es. una parte del briefing pre-gara)
 - [ ] Spec con intervista in `docs/specs/`, piano in `docs/plans/`, task con TDD, revisione con il subagent, commit per task, PR verso `main`
