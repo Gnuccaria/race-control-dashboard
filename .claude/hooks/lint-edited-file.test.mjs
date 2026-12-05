@@ -63,7 +63,7 @@ describe('hook come processo, su un file vero del progetto', () => {
     const result = runHook();
     console.info(`Hook di lint: ${((performance.now() - started) / 1000).toFixed(2)} s per un file`);
     expect(result.status).toBe(2);
-    expect(result.stderr).toMatch(/1 errori/);
+    expect(result.stderr).toMatch(/1 errore, 0 avvisi/);
     expect(result.stderr).toContain(`${relativePath}:2:9  errore`);
     expect(result.stderr).toContain('no-unused-vars');
   });

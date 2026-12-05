@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const LINTED_EXTENSIONS = /\.(ts|tsx)$/;
 const MAX_REPORTED_MESSAGES = 30;
+const countLabel = (count, singular, plural) => `${count} ${count === 1 ? singular : plural}`;
 
 /** Percorso relativo al progetto del file da controllare, oppure null se il file non va controllato. */
 export function fileToLint(toolName, toolInput, { cwd, projectDir }) {
@@ -78,10 +79,10 @@ function main() {
 
   const { errorCount, warningCount, text } = summarizeLintResults(outcome.results, relativePath);
   if (errorCount) {
-    process.stderr.write(`eslint su ${relativePath} (${seconds} s): ${errorCount} errori, ${warningCount} avvisi. La modifica è già fatta: correggi il file.\n${text}\n`);
+    process.stderr.write(`eslint su ${relativePath} (${seconds} s): ${countLabel(errorCount, 'errore', 'errori')}, ${countLabel(warningCount, 'avviso', 'avvisi')}. La modifica è già fatta: correggi il file.\n${text}\n`);
     process.exit(2);
   }
-  if (warningCount) addContext(`eslint su ${relativePath} (${seconds} s): ${warningCount} avvisi.\n${text}`);
+  if (warningCount) addContext(`eslint su ${relativePath} (${seconds} s): ${countLabel(warningCount, 'avviso', 'avvisi')}.\n${text}`);
   process.exit(0);
 }
 
