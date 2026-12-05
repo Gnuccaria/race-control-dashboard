@@ -164,7 +164,7 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [x] Rotte del Worker (`server/test/workerRoutesMatrix.test.ts`): elenco attuale di `run_worker_first`, ogni percorso di `app.ts` e della matrice passa dal Worker, le pagine del sito restano al sito
 - [x] Endpoint pubblici delle gare (`server/test/publicRacesApi.test.ts`): elenco dei campi **ammessi** (un campo in più o in meno fa fallire il test) per gara, classifica, qualifiche e meteo; ordine, intestazioni, 404/405; `penaltyMs` = penalità a tempo + cambi pilota, `null` se zero, reprimende e griglia escluse, nessuna mescolanza tra gare
 - [x] Prova a contrario (a mano, nulla nel commit): ruolo cambiato in `createRace` (organization → any), `reviewProtest` (stewards → raceControl), `saveWeather` (raceControl → any); rotta finta senza protezione scritta per intero, come risorsa e come ramo di un'espressione regolare; `/protests*` tolto da `run_worker_first`; campo in più nell'elenco pubblico; `penaltyMs` a 0 invece di `null`. Ogni volta il test fallisce
-- [x] Comportamenti sospetti trovati: nessuno nuovo; confermati quelli già nel backlog (punti 5, 6, 10 dell'analisi di sicurezza)
+- [x] Comportamenti sospetti trovati: nessuno nuovo. Correzioni di sicurezza in sospeso: vedi gli advisory privati su GitHub
 - [x] Verifica: `npm run check` verde
 - [x] Commit, push e PR
 
@@ -172,8 +172,8 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [x] Accesso al sito (`site/src/auth/siteAuthStore.test.ts`, 52 test): sessione salvata, rinnovo (all'apertura sotto un giorno, per le richieste sotto i 5 minuti, con il limite esatto), uscita forzata su `invalid-grant`, `invalid-request` e `not-guild-member`, nuovi tentativi del profilo (1,5 s e 4 s) e traduzione delle risposte in codici d'errore, inizio dell'accesso (PKCE, `state`, parametri di Discord), pagina di ritorno (`state`, `access_denied`, `returnTo` esterno, una sola volta per pagina), uscita con revoca, `endExpiredSiteSession`, `useSiteAuth`
   - si simula solo `fetch`: le chiamate passano davvero da `siteAuthApi`; lo store si ricarica a ogni test (`vi.resetModules`) perché tiene lo stato nel modulo
   - jsdom non permette di intercettare `location.assign`: i parametri di autorizzazione si leggono da `URLSearchParams.prototype.toString`
-- [x] Prova a contrario (a mano, nulla nel commit): rinnovo `invalid-grant` che non cancella i token; `returnTo` senza controllo e senza il solo controllo di `//`; margine delle richieste a 4 minuti e `>=` invece di `>`; nessun rinnovo per le richieste; `state` non controllato; uscita senza revoca; attese dei tentativi cambiate; margine dell'apertura a 12 ore. Ogni volta almeno un test fallisce
-- [x] Comportamenti sospetti trovati, nel backlog («Accesso al sito, comportamenti sospetti»): rinnovi in parallelo con lo stesso token, uscita apparente se il rinnovo non risponde, nessun token per le richieste senza archiviazione, `returnTo` con `/\`
+- [x] Prova a contrario (a mano, nulla nel commit): rinnovo `invalid-grant` che non cancella i token; controllo di `returnTo` tolto o indebolito; margine delle richieste a 4 minuti e `>=` invece di `>`; nessun rinnovo per le richieste; `state` non controllato; uscita senza revoca; attese dei tentativi cambiate; margine dell'apertura a 12 ore. Ogni volta almeno un test fallisce
+- [x] Comportamenti sospetti trovati, nel backlog («Accesso al sito, comportamenti sospetti»): uscita apparente se il rinnovo non risponde, nessun token per le richieste senza archiviazione. Correzioni di sicurezza in sospeso: vedi gli advisory privati su GitHub
 - [x] Verifica: `npm run check` verde
 - [x] Commit, push e PR
 
