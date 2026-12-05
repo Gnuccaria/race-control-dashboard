@@ -169,9 +169,13 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [x] Commit, push e PR
 
 ### PR 2 · Sito (container)
-- [ ] Accesso al sito (`site/src/auth/siteAuthStore.test.ts`): sessione salvata, rinnovo, uscita forzata su `invalid-grant`, nuovi tentativi, pagina di ritorno (`state`, `access_denied`, `returnTo` esterno), uscita con revoca
-- [ ] Verifica: `npm run check` verde; prova a contrario
-- [ ] Commit, push e PR
+- [x] Accesso al sito (`site/src/auth/siteAuthStore.test.ts`, 52 test): sessione salvata, rinnovo (all'apertura sotto un giorno, per le richieste sotto i 5 minuti, con il limite esatto), uscita forzata su `invalid-grant`, `invalid-request` e `not-guild-member`, nuovi tentativi del profilo (1,5 s e 4 s) e traduzione delle risposte in codici d'errore, inizio dell'accesso (PKCE, `state`, parametri di Discord), pagina di ritorno (`state`, `access_denied`, `returnTo` esterno, una sola volta per pagina), uscita con revoca, `endExpiredSiteSession`, `useSiteAuth`
+  - si simula solo `fetch`: le chiamate passano davvero da `siteAuthApi`; lo store si ricarica a ogni test (`vi.resetModules`) perché tiene lo stato nel modulo
+  - jsdom non permette di intercettare `location.assign`: i parametri di autorizzazione si leggono da `URLSearchParams.prototype.toString`
+- [x] Prova a contrario (a mano, nulla nel commit): rinnovo `invalid-grant` che non cancella i token; `returnTo` senza controllo e senza il solo controllo di `//`; margine delle richieste a 4 minuti e `>=` invece di `>`; nessun rinnovo per le richieste; `state` non controllato; uscita senza revoca; attese dei tentativi cambiate; margine dell'apertura a 12 ore. Ogni volta almeno un test fallisce
+- [x] Comportamenti sospetti trovati, nel backlog («Accesso al sito, comportamenti sospetti»): rinnovi in parallelo con lo stesso token, uscita apparente se il rinnovo non risponde, nessun token per le richieste senza archiviazione, `returnTo` con `/\`
+- [x] Verifica: `npm run check` verde
+- [x] Commit, push e PR
 
 ### PR 3 · Rust (dopo la Fase 6, quando la CI esegue `cargo test`)
 - [ ] Ritorno OAuth (`src-tauri/src/discord_oauth_redirect.rs`, modulo `#[cfg(test)]` in fondo al file, approvato da Niko): il percorso di ritorno passa invariato al frontend con `code`, `state` o `error` (in Rust non si leggono: li legge il codice TypeScript); altri percorsi → 404 e l'attesa continua; richiesta malformata ignorata; pagina finale con l'HTML reso innocuo
