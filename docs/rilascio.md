@@ -4,7 +4,7 @@ Si fa **solo su richiesta esplicita di Niko**. Tag, push di tag, migrazioni onli
 La skill `/rilascio` (Fase 8 del piano) seguirà questa procedura.
 
 ## Prima di tutto
-- `npm run check` verde sul commit da rilasciare.
+- `npm run check` verde sul commit da rilasciare, e la CI (`.github/workflows/ci.yml`) verde su `main`.
 - Il lavoro è già su `main` tramite PR: si rilascia da `main` aggiornato, mai da un branch.
 
 ## Pubblicare server e sito
@@ -17,7 +17,7 @@ Dalla cartella `server`, in quest'ordine:
 1. Versione in `package.json` **e** `package-lock.json` (es. `npm version 1.1.0 --no-git-tag-version`, che aggiorna entrambi). `src-tauri/tauri.conf.json` la legge da `package.json`: non si tocca.
 2. Commit della versione, PR verso `main`, merge di Niko.
 3. Da `main` aggiornato, tag uguale alla versione, con la `v` davanti: `git tag v1.1.0`, poi `git push origin v1.1.0`. Un tag diverso dalla versione produce una release sbagliata.
-4. Il tag avvia `.github/workflows/desktop-release.yml` («Installer desktop»): compila l'installer per Windows, lo firma e pubblica la release con `latest.json`. Le app installate si aggiornano al prossimo avvio.
+4. Il tag avvia `.github/workflows/desktop-release.yml` («Installer desktop»): prima esegue la CI completa sullo stesso commit (con `cargo test`); solo se è verde compila l'installer per Windows, lo firma e pubblica la release con `latest.json`. Le app installate si aggiornano al prossimo avvio. Se la CI fallisce non esce nulla: si corregge con una PR, e il tag si rifà dal nuovo commit di `main` (chiedendo conferma).
 
 ## Cosa deve esserci su GitHub
 Settings → Secrets and variables → Actions:

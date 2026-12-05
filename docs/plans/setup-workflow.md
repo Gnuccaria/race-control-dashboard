@@ -184,9 +184,13 @@ Piano approvato da Niko il 4/12/2026: i test descrivono il comportamento attuale
 - [ ] Commit, push e PR
 
 ## Fase 6 · CI su GitHub Actions
-- [ ] Workflow `ci.yml` su **ogni push** e su **ogni Pull Request verso `main`**: `npm ci` (radice e `server`), `npm run check`, build del sito, `cargo test` (Linux)
-- [ ] Azioni indicate con l'hash del commit, permessi minimi (`contents: read`)
-- [ ] Il rilascio (`desktop-release.yml`) parte solo se la CI dello stesso commit è verde
+- [x] Workflow `ci.yml` su **ogni push** e su **ogni Pull Request verso `main`** (evento `pull_request`, mai `pull_request_target`): `npm ci` (radice e `server`), `npm run check`, build del sito, `cargo test` (Linux)
+  - `cargo test` solo se cambiano `src-tauri/`, `package.json` o `ci.yml` (sempre su `main` e nel rilascio), con le librerie di Tauri installate con apt e la cache di Rust (`Swatinem/rust-cache`, salvata solo da `main`)
+  - il job «CI completata» riassume gli altri ed è il controllo da rendere obbligatorio: un job Rust saltato conta come riuscito
+  - `generate_context!` vuole `dist/`: in CI un `dist/index.html` segnaposto
+- [x] Azioni indicate con l'hash del commit, permessi minimi (`contents: read`), anche in `desktop-release.yml`
+- [x] Il rilascio (`desktop-release.yml`) parte solo se la CI dello stesso commit è verde: chiama `ci.yml` con `forza_rust` e `build-windows` ha `needs: ci`; `npm install` → `npm ci`
+- [ ] Dopo il merge (Niko): in «Protezione main» attivare «Require status checks to pass» con il controllo «CI completata»
 - [x] (Anticipata nella Fase 4) Regola in `CLAUDE.md`: a fine lavoro push sul proprio branch e apertura (o aggiornamento) di una PR verso `main` con `gh`; titolo in italiano; descrizione con link alla spec (se c'è), cosa cambia, come è stato verificato, cosa deve provare a mano Niko; mai il merge. Nelle sessioni cloud `gh pr` non funziona (GraphQL bloccato): si usa `gh api repos/Gnuccaria/race-control-dashboard/pulls`
 - [ ] Verifica: la CI gira verde sul branch
 - [ ] Commit e push
