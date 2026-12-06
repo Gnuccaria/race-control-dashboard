@@ -1,15 +1,30 @@
 # Crea l'installer per Windows, lo firma per l'aggiornamento automatico e pubblica la release su GitHub.
-# Si avvia pubblicando un tag di versione uguale a quella di package.json (es. git tag v1.1.0 && git push --tags)
-# o a mano da GitHub → Actions. La release è pubblica (non in bozza): con lei esce latest.json, il file che le app
-# installate leggono all'avvio per sapere se c'è una versione nuova (vedi plugins.updater in src-tauri/tauri.conf.json).
+# La release è pubblica (non in bozza): con lei esce latest.json, il file che le app installate leggono all'avvio
+# per sapere se c'è una versione nuova (vedi plugins.updater in src-tauri/tauri.conf.json).
 #
-# Segreti da impostare una volta (GitHub → Settings → Secrets and variables → Actions):
-#   Secrets:   TAURI_SIGNING_PRIVATE_KEY (contenuto del file della chiave privata creata con `npx tauri signer generate`)
-#              TAURI_SIGNING_PRIVATE_KEY_PASSWORD (la password scelta per la chiave)
-#   Variables: VITE_CREW_API_URL (indirizzo del server su Cloudflare)
+# Come parte:
+#   - dal tag di versione `vX.Y.Z`, uguale alla versione di package.json e su un commit di main. Il tag lo crea
+#     sempre Niko dal suo PC (git tag vX.Y.Z da main aggiornato, poi git push origin vX.Y.Z), mai l'agente;
+#   - a mano da GitHub → Actions → Run workflow: è solo una prova. Compila, firma e controlla la firma, ma non
+#     pubblica nulla: installer, .sig e latest.json restano come artifact dell'esecuzione.
 #
-# Prima dell'installer gira la CI completa (ci.yml, Rust compreso) sullo stesso commit: se non è verde,
-# la release non esce. Le azioni sono fissate all'hash del commit (il commento dice la versione).
+# Quattro job dopo la CI completa (ci.yml, Rust compreso, sullo stesso commit; se non è verde non parte nulla):
+#   1. controlli: tag uguale alla versione e commit su main; sceglie l'environment della firma e scrive nel
+#      riepilogo dell'esecuzione evento, ref, commit, versione ed environment (scripts/release/checkReleaseRef.mjs);
+#   2. compilazione: su Windows, senza nessun segreto, produce l'installer NSIS non firmato;
+#   3. firma: l'unico job con la chiave, nell'environment scelto dai controlli, che chiede l'approvazione di Niko.
+#      Installa solo la CLI di Tauri di .github/firma/, firma, controlla la firma con la chiave pubblica delle app
+#      e prepara latest.json (scripts/release/signRelease.mjs);
+#   4. pubblicazione: solo per i tag, l'unico job che scrive sul repository; crea la release sul tag già esistente.
+#
+# Dove stanno le impostazioni (GitHub → Settings):
+#   - Environments → firma-rilascio (tag v* e main) e firma-prova (branch claude/*, solo per le prove), con
+#     approvazione obbligatoria. Secrets: TAURI_SIGNING_PRIVATE_KEY (contenuto del file della chiave privata) e
+#     TAURI_SIGNING_PRIVATE_KEY_PASSWORD. Solo firma-prova ha anche la variabile TAURI_SIGNING_PUBLIC_KEY (chiave
+#     pubblica di prova); firma-rilascio controlla sempre con plugins.updater.pubkey di src-tauri/tauri.conf.json.
+#   - Secrets and variables → Actions → Variables: VITE_CREW_API_URL (indirizzo del server su Cloudflare).
+#
+# Le azioni sono fissate all'hash del commit (il commento dice la versione).
 name: Installer desktop
 
 on:
@@ -27,15 +42,38 @@ jobs:
     with:
       forza_rust: true
 
-  build-windows:
+  controlli:
+    name: Controlli del rilascio
     needs: ci
-    # Solo questo job scrive: crea la release e carica l'installer.
-    permissions:
-      contents: write
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      environment: ${{ steps.controllo.outputs.environment }}
+      version: ${{ steps.controllo.outputs.version }}
+    steps:
+      # Checkout completo: serve origin/main per controllare che il commit del tag sia su main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Tag, versione, commit su main ed environment della firma
+        id: controllo
+        run: node scripts/release/checkReleaseRef.mjs
+
+  compilazione:
+    name: Compilazione (Windows, senza chiave)
+    needs: controlli
+    runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -48,21 +86,115 @@ jobs:
       - name: Dipendenze npm
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+      # Bash (Git per Windows) e non PowerShell, che nello script di avvio di npm può perdere il `--`.
+      # tauri.release.conf.json produce solo l'installer NSIS, senza firmarlo: la firma la fa il job di firma.
+      - name: Compilazione dell'installer
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Indirizzo del server su Cloudflare (in GitHub: Settings → Secrets and variables → Actions → Variables).
+          # Indirizzo del server su Cloudflare (Settings → Secrets and variables → Actions → Variables).
           VITE_CREW_API_URL: ${{ vars.VITE_CREW_API_URL }}
-          # Firma degli aggiornamenti: le app installate accettano solo aggiornamenti firmati con questa chiave.
+        run: npm run tauri -- build --config src-tauri/tauri.release.conf.json
+
+      - name: Installer con il nome della release
+        shell: bash
+        env:
+          VERSION: ${{ needs.controlli.outputs.version }}
+        run: node scripts/release/prepareInstaller.mjs --version "$VERSION" --out "$RUNNER_TEMP/installer"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-non-firmato
+          path: ${{ runner.temp }}/installer/
+          retention-days: 7
+          if-no-files-found: error
+
+  firma:
+    name: Firma dell'aggiornamento
+    needs: [controlli, compilazione]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # L'environment chiede l'approvazione di Niko prima che il job parta, e solo lui ha i segreti di firma.
+    environment: ${{ needs.controlli.outputs.environment }}
+    steps:
+      # Solo gli script di firma, il mini progetto della CLI di Tauri e la configurazione con la chiave pubblica.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release/
+            .github/firma/
+            src-tauri/tauri.conf.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Solo la CLI di Tauri, alla stessa versione dell'app: nessuna dipendenza dell'app entra in questo job.
+      - name: CLI di Tauri per la firma
+        run: npm ci --ignore-scripts --prefix .github/firma --no-audit --no-fund
+
+      # L'installer è solo un file da firmare: qui non si esegue nulla di quello che arriva dalla compilazione.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-non-firmato
+          path: ${{ runner.temp }}/rilascio
+
+      # Chiave e password solo nelle variabili d'ambiente di questo passo, mai come argomenti.
+      # Se il controllo della firma fallisce, il passo fallisce e i passi successivi non partono.
+      - name: Firma, controllo della firma e latest.json
+        env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+          VERSION: ${{ needs.controlli.outputs.version }}
+          SIGNING_ENVIRONMENT: ${{ needs.controlli.outputs.environment }}
+        run: >-
+          node scripts/release/signRelease.mjs
+          --installer "$RUNNER_TEMP/rilascio/Race.Control.Dashboard_${VERSION}_x64-setup.exe"
+          --version "$VERSION"
+          --environment "$SIGNING_ENVIRONMENT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
-          releaseName: 'Race Control Dashboard v__VERSION__'
-          releaseBody: 'Scarica l’installer per Windows qui sotto. Chi ha già l’app la riceve in automatico al prossimo avvio.'
-          releaseDraft: false
-          prerelease: false
-          # latest.json con versione, firma e indirizzo dell'installer, per l'aggiornamento automatico.
-          includeUpdaterJson: true
-          # Solo in questa build: installer NSIS (.exe) e file firmati per l'aggiornamento (in locale non serve la chiave).
-          args: --config src-tauri/tauri.release.conf.json
+          name: rilascio-firmato
+          path: ${{ runner.temp }}/rilascio/
+          retention-days: 7
+          if-no-files-found: error
+
+  pubblicazione:
+    name: Pubblicazione della release
+    needs: [controlli, firma]
+    # Solo per i tag: l'avvio a mano fa solo la prova e non pubblica nulla.
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Solo questo job scrive: crea la release. Non vede la chiave di firma.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rilascio-firmato
+          path: ${{ runner.temp }}/rilascio
+
+      # --verify-tag: la release nasce solo su un tag che esiste già, non ne crea mai uno.
+      # Se la release esiste già, gh si ferma e non sovrascrive nulla.
+      - name: Release su GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.controlli.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "Il tag $TAG non corrisponde alla versione controllata ($VERSION)."
+            exit 1
+          fi
+          installer="$RUNNER_TEMP/rilascio/Race.Control.Dashboard_${VERSION}_x64-setup.exe"
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Race Control Dashboard v$VERSION" \
+            --notes 'Scarica l’installer per Windows qui sotto. Chi ha già l’app la riceve in automatico al prossimo avvio.' \
+            "$installer" "$installer.sig" "$RUNNER_TEMP/rilascio/latest.json"
