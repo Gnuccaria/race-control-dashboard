@@ -1,0 +1,8 @@
+{
+  "name": "race-control-firma",
+  "private": true,
+  "description": "Solo la CLI di Tauri, per il job di firma del rilascio: stessa versione esatta dell'app (scripts/release/signingProject.test.mjs).",
+  "dependencies": {
+    "@tauri-apps/cli": "2.12.4"
+  }
+}
