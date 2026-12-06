@@ -3,7 +3,9 @@
 // e sceglie l'environment del job di firma.
 // - Con un tag (anche avviato a mano): il tag deve essere `v` + la versione di package.json e il suo commit deve
 //   essere contenuto in origin/main (serve il checkout completo). Altrimenti l'esecuzione si ferma qui.
-// - Con un avvio a mano da un branch: `main` usa firma-rilascio, ogni altro branch firma-prova.
+// - Con un avvio a mano da un branch: solo `main`, con firma-rilascio. Da ogni altro branch l'esecuzione si ferma
+//   qui, prima di compilazione e firma: l'environment di prova non esiste più, e un job che nominasse un
+//   environment assente lo farebbe ricreare da GitHub, vuoto e senza approvazione.
 // Scrive evento, ref, commit, versione ed environment nel riepilogo dell'esecuzione, che Niko legge prima di
 // approvare la firma, e restituisce environment e versione come output del passo.
 // Si lancia dalla radice del repository: `node scripts/release/checkReleaseRef.mjs`. Test: checkReleaseRef.test.mjs.
@@ -12,7 +14,10 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Environment di GitHub che custodiscono le chiavi di firma (Settings → Environments). */
+/**
+ * Environment delle chiavi di firma. Su GitHub esiste solo firma-rilascio (Settings → Environments); `test` resta
+ * per i test di signRelease.mjs, che controllano la firma con una chiave generata dentro il test.
+ */
 export const SIGNING_ENVIRONMENTS = Object.freeze({ release: 'firma-rilascio', test: 'firma-prova' });
 
 const MAIN_REF = 'origin/main';
@@ -23,11 +28,12 @@ function unexpectedEvent(eventName, refType) {
   return new Error(`Evento inatteso (${eventName || 'nessuno'}, ref di tipo ${refType || 'nessuno'}): il rilascio parte solo da un tag v* o da un avvio a mano.`);
 }
 
-/** Environment del job di firma: un tag usa sempre firma-rilascio; un avvio a mano da main anche; il resto firma-prova. */
+/** Environment del job di firma: sempre firma-rilascio, per un tag o per un avvio a mano da main; altri branch si fermano. */
 export function chooseSigningEnvironment({ eventName, refType, refName }) {
   if (refType === 'tag' && (eventName === 'push' || eventName === 'workflow_dispatch')) return SIGNING_ENVIRONMENTS.release;
   if (refType === 'branch' && eventName === 'workflow_dispatch') {
-    return refName === 'main' ? SIGNING_ENVIRONMENTS.release : SIGNING_ENVIRONMENTS.test;
+    if (refName === 'main') return SIGNING_ENVIRONMENTS.release;
+    throw new Error(`L'avvio a mano è previsto solo da main (branch ${refName || 'nessuno'}): da un altro branch non si compila né si firma.`);
   }
   throw unexpectedEvent(eventName, refType);
 }

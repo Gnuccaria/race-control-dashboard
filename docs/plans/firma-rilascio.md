@@ -22,7 +22,9 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
 ## Già verificato
 - 5/12/2026: `npm ci --ignore-scripts` (radice e `server/`) seguito da `npm run check` è verde (809 test), e lo sono anche `npm run site:build` e `npx wrangler --version`. Gli script saltati sono quelli di `esbuild` e `workerd` nel server e di `fsevents` (solo macOS).
 - Prova A riuscita sul branch `claude/prova-firma` (esecuzione «Installer desktop» n. 4). Niko ha unito il task 5 prima della prova A, invece che dopo come previsto, e l'ha fatta su un branch apposito: tutti i job verdi, compreso `tauri build` su Windows con `npm ci --ignore-scripts`; pubblicazione saltata; negli artifact installer, `.sig` e `latest.json`; nessuna release.
-- Passi di Niko 0, T, 1, 2, 4, 5 e 6 fatti: environment `firma-prova` e `firma-rilascio`, chiave privata fuori dal progetto e nel gestore di password, segreti di repository cancellati. Mancano la prova B e la pulizia (passi 7 e 8).
+- Passi di Niko 0, T, 1, 2, 4, 5 e 6 fatti: environment `firma-prova` e `firma-rilascio`, chiave privata fuori dal progetto e nel gestore di password, segreti di repository cancellati.
+- 6/12/2026: prova B riuscita da `main` (esecuzione «Installer desktop» n. 5: controlli, compilazione e firma verdi, pubblicazione saltata, nessuna release); poi passo 8, `firma-prova` e chiave di prova cancellati (conferma di Niko).
+- Decisione con Niko nel task 7: un avvio a mano da un branch diverso da `main` si ferma nei controlli (`checkReleaseRef.mjs`), invece di nominare `firma-prova`, che GitHub ricreerebbe vuoto e senza approvazione.
 
 ## Task
 
@@ -97,12 +99,12 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Verifica: rilettura contro la spec e il workflow unito; `npm run check` verde.
   - Dipende da: 5 unito.
 
-- [ ] **7 · Chiusura dopo la prova B**
+- [x] **7 · Chiusura dopo la prova B**
   - Prima di iniziare: **passi di Niko 7 e 8**, cioè prova B da `main` riuscita, poi cancellazione di `firma-prova` e della chiave di prova. Se Niko non conferma la prova B riuscita, fermarsi.
-  - Obiettivo: spuntare la casella «Correzione sulla chiave di firma» della Fase 9 in `docs/plans/setup-workflow.md` (passo di Niko 9, fatto con questa PR, che Niko unisce), così `/rilascio` può ripartire.
+  - Obiettivo: spuntare la casella della Fase 9 sulla correzione della chiave di firma in `docs/plans/setup-workflow.md` (passo di Niko 9, fatto con questa PR, che Niko unisce), così `/rilascio` può ripartire.
   - File: `docs/plans/setup-workflow.md`, `docs/plans/backlog.md` (la voce «Correzioni di sicurezza in sospeso» resta, perché gli advisory sono più di uno).
   - Togliere da `docs/rilascio.md` la prova con `firma-prova` (environment cancellato nel passo 8): la voce in «Approvare la firma», il punto in «Prova senza pubblicare» e l'environment in «Cosa deve esserci su GitHub». Al loro posto, scrivere cosa succede davvero con un avvio a mano da un branch diverso da `main`, ora che `checkReleaseRef.mjs` sceglie ancora `firma-prova` per quei branch, e decidere con Niko se lo script debba rifiutarli.
-  - Verifica: `git grep -n "Correzione sulla chiave di firma" -- docs/plans/` trova esattamente una riga, spuntata; `npm run check` verde.
+  - Verifica: lo stesso `git grep` del blocco di `.claude/skills/rilascio/SKILL.md`, cioè il testo della casella della Fase 9 cercato in `docs/plans/`, trova esattamente una riga, spuntata (per questo qui il testo della casella non si ripete); `npm run check` verde.
   - Dipende da: 6 unito, prova B riuscita.
 
 ## Dopo il piano

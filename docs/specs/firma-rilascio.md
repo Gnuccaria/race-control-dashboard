@@ -52,13 +52,14 @@ Come Organizzazione (Niko, che rilascia l'app) voglio che la chiave di firma si 
 4. Dato il job di firma, quando parte, allora GitHub chiede l'approvazione di Niko, e senza approvazione non si firma e non si pubblica nulla.
 5. Dato l'installer firmato, allora il job di firma controlla la firma prima di consegnarla:
    - per tag e `main`, con la chiave pubblica di `plugins.updater.pubkey` di `src-tauri/tauri.conf.json`, la stessa con cui controllano le app installate;
-   - in modalità prova su un altro branch, con la chiave pubblica di prova dell'environment `firma-prova`.
+   - in modalità prova su un altro branch, con la chiave pubblica di prova dell'environment `firma-prova`. *(Aggiornato il 6/12/2026, task 7 del piano: dopo la prova B `firma-prova` è stato cancellato e gli altri branch si fermano nei controlli, vedi criterio 9; la firma si controlla quindi sempre con la chiave delle app.)*
 
    Se il controllo fallisce, il job fallisce e non si pubblica nulla.
 6. Dato l'installer firmato, allora il job di firma prepara `latest.json` con la stessa struttura di quello della v1.0.1: `version`, `notes`, `pub_date` e le voci `windows-x86_64` e `windows-x86_64-nsis` con `signature` e `url` (`https://github.com/Gnuccaria/race-control-dashboard/releases/download/vX.Y.Z/<nome dell'installer>`).
 7. Dato un tag, quando la firma è riuscita, allora il job di pubblicazione crea la release pubblica `vX.Y.Z` con installer, `.sig` e `latest.json`, con lo stesso titolo e lo stesso testo di oggi. È l'unico job con permesso di scrittura sul repository, e non vede la chiave.
 8. Dato un avvio a mano («Run workflow»), allora si fanno CI, compilazione, firma e controllo della firma, e **nessuna release**: installer firmato e `latest.json` restano solo come artifact dell'esecuzione.
 9. Dato un avvio a mano, allora l'environment si sceglie dal branch: `main` usa `firma-rilascio`, ogni altro branch usa `firma-prova`. Un tag usa sempre `firma-rilascio`.
+   *Aggiornato il 6/12/2026 (task 7 del piano, dopo la prova B e la cancellazione di `firma-prova`):* un avvio a mano da un branch diverso da `main` si ferma nel job dei controlli, prima di compilazione e firma, con un messaggio che dice il branch. Così nessun job nomina più un environment che non esiste, che GitHub ricreerebbe vuoto e senza approvazione.
 10. Dato un tag diverso da `v` + la versione di `package.json`, allora il workflow si ferma prima della compilazione (e quindi prima della firma), con un messaggio che dice le due versioni.
 11. Dato un job Node della CI (`ci.yml`) o la compilazione del rilascio, allora ogni `npm ci` ha `--ignore-scripts`.
 12. Dati i test automatici (criterio D), allora girano nella CI normale, senza Windows e senza chiavi vere, e controllano:
@@ -76,7 +77,7 @@ Come Organizzazione (Niko, che rilascia l'app) voglio che la chiave di firma si 
 Quando il job di firma chiede l'approvazione, nella pagina dell'esecuzione (e nel riepilogo del criterio 14) controllare:
 - **Rilascio:** evento `push`, ref uguale al tag `vX.Y.Z` appena creato e versione uguale a quella del rilascio; environment `firma-rilascio`.
 - **Prova B:** evento `workflow_dispatch`, ref `main`; environment `firma-rilascio`.
-- **Prova A:** evento `workflow_dispatch`, ref uguale al branch della PR; environment `firma-prova`.
+- **Prova A:** evento `workflow_dispatch`, ref uguale al branch della PR; environment `firma-prova`. *(Fatta il 6/12/2026; dopo la cancellazione di `firma-prova` un avvio a mano da un branch non arriva più alla firma.)*
 
 Se l'esecuzione parte da altro (un altro tag, un altro branch, un evento inatteso, un'esecuzione che non hai avviato tu), **Reject**. La stessa regola va in `docs/rilascio.md`.
 
@@ -85,7 +86,7 @@ Se l'esecuzione parte da altro (un altro tag, un altro branch, un evento inattes
 - Segreti mancanti o password sbagliata nell'environment: la firma fallisce con l'errore della CLI e non si pubblica nulla. I segreti li sistema Niko.
 - Firma che non corrisponde alla chiave pubblica delle app (per esempio la chiave sbagliata in `firma-rilascio`): il controllo del criterio 5 ferma il workflow prima della pubblicazione. Senza questo controllo, le app installate rifiuterebbero l'aggiornamento.
 - Una dipendenza nuova che ha bisogno di uno script di installazione: la CI di quella PR fallisce, e si decide lì, non al rilascio.
-- Avvio a mano da un branch diverso da `main` e da `claude/*`: l'environment `firma-prova` non lo permette, e il job di firma non parte.
+- Avvio a mano da un branch diverso da `main` e da `claude/*`: l'environment `firma-prova` non lo permette, e il job di firma non parte. *(Aggiornato il 6/12/2026: da ogni branch diverso da `main`, `claude/*` compresi, l'esecuzione si ferma nei controlli; vedi criterio 9.)*
 - Tag pubblicato da un commit che non è su `main`: il workflow si ferma prima della compilazione (criterio 13).
 - Tag creato, spostato o cancellato da chi non è amministratore: lo rifiuta GitHub (Tag ruleset).
 - L'agente prova a creare o pushare un tag: il comando è vietato dai permessi (criterio 16). I tag di rilascio li crea sempre Niko dal suo PC (decisione 8), anche se un push dalla sessione cloud sarebbe accettato da GitHub.

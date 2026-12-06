@@ -31,3 +31,4 @@ Lavori decisi ma non ancora pianificati. Quando uno parte, diventa una spec in `
 - [ ] **Pubblicazione del sito**: dominio personalizzato e pubblicazione automatica a ogni merge su `main`.
 - [ ] **Briefing pre-gara**: domande aperte su lingua, litri o percentuale, durata delle qualifiche (anche con lo shootout), tabella del meteo, dati per tracciato.
 - [ ] Correzioni di sicurezza in sospeso: vedi gli advisory privati su GitHub
+- [ ] **Firma del rilascio: rinominare il ramo `firma-prova` di `scripts/release/signRelease.mjs` in «chiave di test».** Dopo la prova B l'environment `firma-prova` non esiste più e `checkReleaseRef.mjs` non lo sceglie più: in `signRelease.mjs` (`choosePublicKey`, `SIGNING_ENVIRONMENTS.test`) quel ramo serve solo ai test, che controllano la firma con una chiave generata dentro il test. Da fare in una PR separata, con i test di `signRelease.test.mjs` e i commenti di `desktop-release.yml` sulla variabile `TAURI_SIGNING_PUBLIC_KEY`.

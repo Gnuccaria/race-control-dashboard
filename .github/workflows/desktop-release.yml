@@ -5,8 +5,9 @@
 # Come parte:
 #   - dal tag di versione `vX.Y.Z`, uguale alla versione di package.json e su un commit di main. Il tag lo crea
 #     sempre Niko dal suo PC (git tag vX.Y.Z da main aggiornato, poi git push origin vX.Y.Z), mai l'agente;
-#   - a mano da GitHub → Actions → Run workflow: è solo una prova. Compila, firma e controlla la firma, ma non
-#     pubblica nulla: installer, .sig e latest.json restano come artifact dell'esecuzione.
+#   - a mano da GitHub → Actions → Run workflow, solo da main: è solo una prova. Compila, firma e controlla la
+#     firma, ma non pubblica nulla: installer, .sig e latest.json restano come artifact dell'esecuzione.
+#     Da un altro branch l'esecuzione si ferma nei controlli, prima di compilazione e firma.
 #
 # Quattro job dopo la CI completa (ci.yml, Rust compreso, sullo stesso commit; se non è verde non parte nulla):
 #   1. controlli: tag uguale alla versione e commit su main; sceglie l'environment della firma e scrive nel
@@ -18,10 +19,10 @@
 #   4. pubblicazione: solo per il push di un tag, l'unico job che scrive sul repository; crea la release sul tag già esistente.
 #
 # Dove stanno le impostazioni (GitHub → Settings):
-#   - Environments → firma-rilascio (tag v* e main) e firma-prova (branch claude/*, solo per le prove), con
-#     approvazione obbligatoria. Secrets: TAURI_SIGNING_PRIVATE_KEY (contenuto del file della chiave privata) e
-#     TAURI_SIGNING_PRIVATE_KEY_PASSWORD. Solo firma-prova ha anche la variabile TAURI_SIGNING_PUBLIC_KEY (chiave
-#     pubblica di prova); firma-rilascio controlla sempre con plugins.updater.pubkey di src-tauri/tauri.conf.json.
+#   - Environments → firma-rilascio (tag v* e main), con approvazione obbligatoria, l'unico environment. Secrets:
+#     TAURI_SIGNING_PRIVATE_KEY (contenuto del file della chiave privata) e TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+#     La firma si controlla sempre con plugins.updater.pubkey di src-tauri/tauri.conf.json; la variabile
+#     TAURI_SIGNING_PUBLIC_KEY passata al passo di firma resta vuota (serviva all'environment di prova, cancellato).
 #   - Secrets and variables → Actions → Variables: VITE_CREW_API_URL (indirizzo del server su Cloudflare).
 #
 # Le azioni sono fissate all'hash del commit (il commento dice la versione).
