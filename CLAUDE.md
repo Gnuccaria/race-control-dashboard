@@ -67,7 +67,8 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 - Lavori decisi ma non pianificati: `docs/plans/backlog.md`. Funzionalità nuove: spec in `docs/specs/` (modello `docs/specs/_template.md`), piano in `docs/plans/`.
 
 ## Git
-- Lavora solo sul branch `claude/*` della sessione, creato da `main` aggiornato. Su quel branch puoi fare commit e push senza chiedere: l'ambiente cloud è temporaneo e il lavoro non deve andare perso.
+- Lavora solo sul branch `claude/*` della sessione, creato da `main` aggiornato.
+- Ogni confronto con `main` (diff, log, merge-base, branch nuovi) usa `origin/main` dopo `git fetch origin main`, es. `git diff origin/main...HEAD`: mai il `main` locale, che nel container può essere vecchio. Su quel branch puoi fare commit e push senza chiedere: l'ambiente cloud è temporaneo e il lavoro non deve andare perso.
 - `main` non si tocca mai: si aggiorna solo con una Pull Request, e anche Niko unisce solo tramite PR. Push su `main` e push forzati sono vietati (permessi, hook `.claude/hooks/protect-main-branch.mjs` e protezione «Protezione main» su GitHub).
 - Tag e release vietati all'agente (permessi `deny` e hook `.claude/hooks/protect-main-branch.mjs`): niente `git tag`, push di tag, `gh release create|delete|edit|upload` né `gh api` che crea o modifica `git/refs`, `git/tags` o `releases`. Li crea Niko dal suo PC: l'agente prepara versione, PR e controlli, poi indica i comandi. Per leggere i tag: `git ls-remote --tags origin` o `gh api` in lettura.
 - Chiedono sempre conferma: `npm run deploy`, `wrangler deploy`, comandi `--remote`, `wrangler secret`.

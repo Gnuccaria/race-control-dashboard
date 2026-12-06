@@ -49,7 +49,7 @@ Niente dipendenze nuove senza chiedere. Le modifiche fuori dall'ambito del task 
 
 ## 7. Revisione
 
-1. Chiedi al subagent `revisore` di rivedere `git diff main...HEAD`, indicando la spec e il task.
+1. `git fetch origin main`, poi chiedi al subagent `revisore` di rivedere `git diff origin/main...HEAD`, indicando la spec e il task. Mai `main` locale nei confronti: nel container può essere vecchio e il diff porterebbe dentro lavoro già unito.
 2. Correggi i problemi **bloccanti** e **importanti**. Valuta i minori: correggili se sono nell'ambito, altrimenti annotali.
 3. Rilancia `npm run check`, che deve essere di nuovo verde.
 4. Tieni l'elenco di **tutti** i problemi trovati dal revisore, compresi quelli già corretti, per il riepilogo finale.
