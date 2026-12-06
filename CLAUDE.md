@@ -18,7 +18,7 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 - Un file di test del server o di `shared/`: `cd server && npx vitest run <percorso>`
 - Mai `npm test` (resta in watch). `npm run test:run` dalla radice non esegue i test di `shared/`: per tutto usare `test:all` o `check`.
 - Build dell'app: richiede `.env.production` con `VITE_CREW_API_URL`; senza, `vite.config.ts` si ferma apposta.
-- CI (`.github/workflows/ci.yml`, a ogni push e PR verso `main`): `npm run check`, build del sito e, se cambia `src-tauri/`, `cargo test` su Linux. Il controllo obbligatorio per il merge è «CI completata». Il rilascio parte solo con la CI verde.
+- CI (`.github/workflows/ci.yml`, a ogni push e PR verso `main`): `npm run check`, build del sito e, se cambia `src-tauri/`, `cargo test` su Linux. Il controllo obbligatorio per il merge è «CI completata». Il rilascio parte solo con la CI verde, e la firma dell'installer solo con l'approvazione di Niko (docs/rilascio.md).
 - Ricerca nel codice: lo strumento di ricerca o `rg`, mai `grep -r` (leggerebbe `.env.production` e `server/.dev.vars`, che `rg` salta perché esclusi da git).
 
 ## Ambiente locale
