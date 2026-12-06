@@ -22,7 +22,7 @@ Stato: in vigore. Precisa la [0007](0007-aggiornamento-automatico-firmato.md) su
 ## Alternative scartate
 - Compilazione e firma nello stesso passo, con la chiave nei segreti di repository (come fino alla v1.0.1): la chiave era disponibile a tutta la compilazione e la release usciva senza approvazione.
 - Firma sul PC di Niko: torna a dipendere dal PC di chi rilascia, che la 0007 voleva evitare, e mette la chiave su una macchina di lavoro.
-- Tag creati dall'agente con la conferma di Niko: la conferma legge il testo del comando, e GitHub non distinguerebbe l'agente da un amministratore.
+- Tag creati dall'agente con la conferma di Niko: chi conferma vede solo il testo del comando, e per GitHub l'agente non si distingue da un amministratore.
 
 ## Conseguenze
 - A ogni rilascio: Niko crea e pusha il tag dal suo PC e approva la firma dopo aver controllato evento, ref, versione ed environment (procedura in `docs/rilascio.md`).

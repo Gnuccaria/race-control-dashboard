@@ -200,22 +200,29 @@ All'avvio l'app installata controlla se su GitHub c'è una versione più recente
 npx tauri signer generate -w ~/.tauri/race-control.key
 ```
 2. Copia la **chiave pubblica** (il contenuto di `~/.tauri/race-control.key.pub`) in `src-tauri/tauri.conf.json`, al posto di `INSERIRE_QUI_LA_CHIAVE_PUBBLICA` in `plugins.updater.pubkey`, e fai commit.
-3. Su GitHub → Settings → Secrets and variables → Actions:
-   - **Secrets**: `TAURI_SIGNING_PRIVATE_KEY` con il contenuto di `~/.tauri/race-control.key` (la chiave privata) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` con la sua password;
-   - **Variables**: `VITE_CREW_API_URL` con l'indirizzo del server su Cloudflare.
+3. Su GitHub:
+   - Settings → Environments → `firma-rilascio`, con approvazione obbligatoria e solo tag `v*` e branch `main`. Secrets: `TAURI_SIGNING_PRIVATE_KEY` con il contenuto di `~/.tauri/race-control.key` (la chiave privata) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` con la sua password. Non come segreti di repository;
+   - Settings → Secrets and variables → Actions → **Variables**: `VITE_CREW_API_URL` con l'indirizzo del server su Cloudflare.
+4. Salva chiave privata e password in un gestore di password, poi togli il file dal PC.
 
-La chiave privata non va mai nel repository né condivisa: chi la perde non può più pubblicare aggiornamenti per le app già installate (bisognerebbe reinstallarle a mano).
+La chiave privata non va mai nel repository né condivisa: chi la perde non può più pubblicare aggiornamenti per le app già installate (bisognerebbe reinstallarle a mano). Impostazioni complete (Tag ruleset compreso) in `docs/rilascio.md`.
 
-**A ogni nuova versione**
+**A ogni nuova versione** (procedura completa in `docs/rilascio.md`)
 
-1. Aumenta `version` in `package.json` (es. da `1.0.0` a `1.1.0`) e fai commit e push.
-2. Pubblica il tag con lo stesso numero:
+1. Aumenta `version` in `package.json` e `package-lock.json` (es. `npm version 1.1.0 --no-git-tag-version`), poi PR verso `main` e merge.
+2. Dal tuo PC, su `main` aggiornato, pubblica il tag con lo stesso numero:
+```bash
+git checkout main
+```
+```bash
+git pull
+```
 ```bash
 git tag v1.1.0
 ```
 ```bash
-git push --tags
+git push origin v1.1.0
 ```
-3. GitHub (Actions → "Installer desktop") compila l'installer per Windows, lo firma e pubblica la release con il file `latest.json`. Dal prossimo avvio le app installate si aggiornano da sole; per i nuovi utenti l'installer `.exe` è nella pagina delle release.
+3. GitHub (Actions → "Installer desktop") esegue la CI, controlla tag e versione e compila l'installer per Windows. Poi il job di firma aspetta la tua approvazione («Review deployments»): controlla che evento e tag siano quelli appena creati e approva. Solo allora firma l'installer e pubblica la release con il file `latest.json`. Dal prossimo avvio le app installate si aggiornano da sole; per i nuovi utenti l'installer `.exe` è nella pagina delle release.
 
 Gli installer non hanno un certificato di firma di Windows: al primo download Windows SmartScreen mostra un avviso ("Esegui comunque"). Gli aggiornamenti automatici funzionano lo stesso.

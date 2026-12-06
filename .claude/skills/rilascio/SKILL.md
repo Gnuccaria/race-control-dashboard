@@ -23,7 +23,8 @@ Leggi `docs/rilascio.md` e seguilo passo per passo: è l'unica fonte della proce
 - Server e sito: migrazioni online **prima** del deploy.
 - App: tu prepari versione, PR e controlli, poi **ti fermi**. Il tag non lo crei e non lo pushi mai, nemmeno con la conferma di Niko: è vietato dai permessi e dall'hook, e non si cercano altre strade (decisione 0008).
   - Mostra a Niko i comandi da lanciare sul suo PC dopo il merge della PR della versione, con la versione già scritta: `git checkout main` e `git pull`, poi `git tag vX.Y.Z` e `git push origin vX.Y.Z`.
-  - Quando Niko dice di aver pushato il tag, segui l'esecuzione di «Installer desktop» (`gh api "repos/Gnuccaria/race-control-dashboard/actions/runs?event=push&per_page=5"`) e, quando il job di firma aspetta l'approvazione, ricorda a Niko cosa controllare prima di «Approve» (sezione «Approvare la firma» di `docs/rilascio.md`): evento `push`, ref uguale al tag appena creato, versione del rilascio, environment `firma-rilascio`. Altrimenti, **Reject**.
+  - Quando Niko dice di aver pushato il tag, segui l'esecuzione di «Installer desktop» (`gh api "repos/Gnuccaria/race-control-dashboard/actions/runs?event=push&per_page=5"`) e, quando il job di firma aspetta l'approvazione, ricorda a Niko cosa controllare prima di «Approve» (sezione «Approvare la firma» di `docs/rilascio.md`): evento `push`, ref uguale al tag appena creato, versione del rilascio, environment `firma-rilascio`. Se qualcosa non torna, di' a Niko di cliccare **Reject**.
+  - Approva o rifiuta solo Niko, dalla pagina dell'esecuzione: tu non approvi, non rifiuti e non rilanci mai un'esecuzione di «Installer desktop», con nessuno strumento.
 
 ## 3. Un passo alla volta
 - Prima di ogni comando che agisce online (migrazioni `--remote`, deploy) di' cosa stai per fare e aspetta la conferma di Niko: i permessi la chiedono comunque, ma Niko deve sapere prima cosa succede.

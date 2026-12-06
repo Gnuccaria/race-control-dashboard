@@ -27,9 +27,9 @@ Dalla cartella `server`, in quest'ordine:
    3. **compilazione** su Windows, senza nessun segreto: produce l'installer non firmato;
    4. **firma**: aspetta l'approvazione di Niko (vedi «Approvare la firma»), poi firma l'installer, controlla la firma con la chiave pubblica delle app e prepara `latest.json`;
    5. **pubblicazione**: crea la release `vX.Y.Z` con installer, `.sig` e `latest.json`. Le app installate si aggiornano al prossimo avvio.
-5. Se qualcosa fallisce prima della pubblicazione non esce nulla:
-   - un errore nel codice si corregge con una PR, poi Niko rifà il tag dal nuovo commit di `main`;
-   - un'approvazione scaduta, rifiutata per sbaglio o artifact scaduti (oltre 7 giorni): «Re-run all jobs» dalla pagina dell'esecuzione, che ricompila. Il tag non si sposta.
+5. Se qualcosa fallisce prima della pubblicazione non esce nulla, e il tag non si sposta né si ricrea:
+   - se serve una correzione nel codice: PR con la correzione e con una **nuova versione** di patch (es. da `1.1.0` a `1.1.1`), poi Niko crea e pusha il tag della versione nuova come al passo 3. Il tag vecchio resta senza release;
+   - se l'approvazione è scaduta o è stata rifiutata per sbaglio, o se gli artifact sono scaduti (oltre 7 giorni): «Re-run all jobs» dalla pagina dell'esecuzione, che ricompila lo stesso commit.
 
 ## Approvare la firma
 Il job di firma parte solo dopo l'approvazione di Niko (Actions → l'esecuzione → «Review deployments»). Senza approvazione non si firma e non si pubblica nulla; dopo 30 giorni GitHub chiude l'attesa da solo.
@@ -45,6 +45,7 @@ Se l'esecuzione parte da altro (un altro tag, un altro branch, un evento inattes
 Actions → «Installer desktop» → Run workflow. L'avvio a mano fa **solo la prova**: CI, controlli, compilazione, firma e controllo della firma, e nessuna release. Installer firmato, `.sig` e `latest.json` restano come artifact dell'esecuzione per 7 giorni.
 - Da `main` usa l'environment `firma-rilascio` e la chiave vera: la firma si controlla con la chiave pubblica di `src-tauri/tauri.conf.json`.
 - Da un branch `claude/*` usa l'environment `firma-prova`, con una chiave di prova, finché esiste. Da altri branch il job di firma non parte.
+- Da un tag non è previsto: se un'esecuzione a mano su un tag chiede l'approvazione, **Reject**.
 
 ## Cosa deve esserci su GitHub
 Settings → Environments:

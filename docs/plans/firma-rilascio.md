@@ -21,7 +21,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
 
 ## Già verificato
 - 5/12/2026: `npm ci --ignore-scripts` (radice e `server/`) seguito da `npm run check` è verde (809 test), e lo sono anche `npm run site:build` e `npx wrangler --version`. Gli script saltati sono quelli di `esbuild` e `workerd` nel server e di `fsevents` (solo macOS).
-- Prova A riuscita sul branch `claude/prova-firma` (esecuzione «Installer desktop» n. 4, dopo il merge del task 5): tutti i job verdi, compreso `tauri build` su Windows con `npm ci --ignore-scripts`; pubblicazione saltata; negli artifact installer, `.sig` e `latest.json`; nessuna release.
+- Prova A riuscita sul branch `claude/prova-firma` (esecuzione «Installer desktop» n. 4). Niko ha unito il task 5 prima della prova A, invece che dopo come previsto, e l'ha fatta su un branch apposito: tutti i job verdi, compreso `tauri build` su Windows con `npm ci --ignore-scripts`; pubblicazione saltata; negli artifact installer, `.sig` e `latest.json`; nessuna release.
 - Passi di Niko 0, T, 1, 2, 4, 5 e 6 fatti: environment `firma-prova` e `firma-rilascio`, chiave privata fuori dal progetto e nel gestore di password, segreti di repository cancellati. Mancano la prova B e la pulizia (passi 7 e 8).
 
 ## Task
@@ -92,7 +92,8 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
     - `docs/decisioni/0008-firma-separata-e-approvazione.md` (nuova) e il rimando in `0007`, togliendo da `0007` la riga sulle correzioni in sospeso;
     - `CLAUDE.md`: la riga del rilascio nei «Comandi» cita l'approvazione nella firma (i tag sono già stati sistemati nel task 0);
     - commenti in testa a `desktop-release.yml`, se non sono già allineati nel task 5;
-    - `docs/specs/firma-rilascio.md`: precisare nella spec (decisione 3) che con `--ignore-scripts` vengono saltati anche gli script di `esbuild` e `workerd`, verificati non necessari.
+    - `docs/specs/firma-rilascio.md`: precisare nella spec (decisione 3) che con `--ignore-scripts` vengono saltati anche gli script di `esbuild` e `workerd`, verificati non necessari;
+    - aggiunto durante la revisione: `README.md`, sezione «Rilasciare una nuova versione dell'app», che indicava ancora i segreti di repository e il tag creato con `git push --tags`.
   - Verifica: rilettura contro la spec e il workflow unito; `npm run check` verde.
   - Dipende da: 5 unito.
 
@@ -100,7 +101,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Prima di iniziare: **passi di Niko 7 e 8**, cioè prova B da `main` riuscita, poi cancellazione di `firma-prova` e della chiave di prova. Se Niko non conferma la prova B riuscita, fermarsi.
   - Obiettivo: spuntare la casella «Correzione sulla chiave di firma» della Fase 9 in `docs/plans/setup-workflow.md` (passo di Niko 9, fatto con questa PR, che Niko unisce), così `/rilascio` può ripartire.
   - File: `docs/plans/setup-workflow.md`, `docs/plans/backlog.md` (la voce «Correzioni di sicurezza in sospeso» resta, perché gli advisory sono più di uno).
-  - Togliere da `docs/rilascio.md` la prova con `firma-prova` (environment cancellato nel passo 8): la voce in «Approvare la firma», il punto in «Prova senza pubblicare» e l'environment in «Cosa deve esserci su GitHub».
+  - Togliere da `docs/rilascio.md` la prova con `firma-prova` (environment cancellato nel passo 8): la voce in «Approvare la firma», il punto in «Prova senza pubblicare» e l'environment in «Cosa deve esserci su GitHub». Al loro posto, scrivere cosa succede davvero con un avvio a mano da un branch diverso da `main`, ora che `checkReleaseRef.mjs` sceglie ancora `firma-prova` per quei branch, e decidere con Niko se lo script debba rifiutarli.
   - Verifica: `git grep -n "Correzione sulla chiave di firma" -- docs/plans/` trova esattamente una riga, spuntata; `npm run check` verde.
   - Dipende da: 6 unito, prova B riuscita.
 
