@@ -58,7 +58,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Verifica: test prima rossi, poi verdi; `npm ci --ignore-scripts --prefix .github/firma` e poi `.github/firma/node_modules/.bin/tauri --version` funzionano nel container; `npm run check` verde.
   - Dipende da: niente. È una dipendenza già approvata nell'intervista (stesso pacchetto e stessa versione dell'app), non nuova.
 
-- [ ] **4 · Firma, controllo della firma e `latest.json`**
+- [x] **4 · Firma, controllo della firma e `latest.json`**
   - Obiettivo: criteri 5, 6 e parte del 12. Script Node senza dipendenze in `scripts/release/`:
     - `installerFileName(version)` → `Race.Control.Dashboard_<versione>_x64-setup.exe`;
     - firma: chiama `.github/firma/node_modules/.bin/tauri signer sign` sul file; la chiave e la password arrivano solo da `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, mai come argomenti;

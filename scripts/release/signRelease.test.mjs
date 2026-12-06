@@ -22,7 +22,8 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCRIPT_PATH = join(ROOT, 'scripts', 'release', 'signRelease.mjs');
-const TAURI_CLI = join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'tauri.cmd' : 'tauri');
+// Script della CLI lanciato con node, così funziona uguale su Linux e su Windows (niente .cmd).
+const TAURI_CLI = join(ROOT, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
 const VERSION = '1.2.3';
 const CONFIG_PUBLIC_KEY = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8')).plugins.updater.pubkey;
 
@@ -33,7 +34,7 @@ afterAll(() => rmSync(workDir, { recursive: true, force: true }));
 function generateKeyPair(name) {
   const password = randomBytes(16).toString('hex');
   const keyPath = join(workDir, name);
-  const result = spawnSync(TAURI_CLI, ['signer', 'generate', '--ci', '-p', password, '-w', keyPath], { stdio: 'ignore' });
+  const result = spawnSync(process.execPath, [TAURI_CLI, 'signer', 'generate', '--ci', '-p', password, '-w', keyPath], { stdio: 'ignore' });
   if (result.status !== 0) throw new Error(`tauri signer generate non riuscito (stato ${result.status})`);
   return {
     privateKey: readFileSync(keyPath, 'utf8').trim(),
@@ -91,7 +92,7 @@ describe('nome dell\'installer', () => {
 
 describe('firma con la CLI di Tauri', () => {
   it('la CLI predefinita è quella del mini progetto di firma', () => {
-    expect(DEFAULT_TAURI_CLI.split(/[\\/]/).slice(-5)).toEqual(['.github', 'firma', 'node_modules', '.bin', 'tauri']);
+    expect(DEFAULT_TAURI_CLI.split(/[\\/]/).slice(-6)).toEqual(['.github', 'firma', 'node_modules', '@tauri-apps', 'cli', 'tauri.js']);
   });
 
   it('scrive il .sig accanto all\'installer e lo restituisce', () => {
@@ -115,10 +116,10 @@ describe('firma con la CLI di Tauri', () => {
     const env = { TAURI_SIGNING_PRIVATE_KEY: 'segreto-chiave', TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'segreto-password' };
     const file = join(workDir, 'finto.exe');
     writeFileSync(file, 'x');
-    signInstaller({ file, version: VERSION, cliPath: '/percorso/tauri', env, spawn: fakeSpawn });
+    signInstaller({ file, version: VERSION, cliPath: '/percorso/tauri.js', env, spawn: fakeSpawn });
     expect(calls).toHaveLength(1);
-    expect(calls[0].command).toBe('/percorso/tauri');
-    expect(calls[0].args).toEqual(['signer', 'sign', '--app-version', VERSION, file]);
+    expect(calls[0].command).toBe(process.execPath);
+    expect(calls[0].args).toEqual(['/percorso/tauri.js', 'signer', 'sign', '--app-version', VERSION, file]);
     expect(calls[0].args.join(' ')).not.toMatch(/segreto/);
     expect(calls[0].options.env).toBe(env);
   });
