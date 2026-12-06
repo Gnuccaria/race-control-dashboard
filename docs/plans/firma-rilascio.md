@@ -69,7 +69,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Verifica: test prima rossi, poi verdi; `npm run check` verde.
   - Dipende da: 3 (la CLI del mini progetto).
 
-- [ ] **5 · Workflow in quattro job e compilazione senza chiave**
+- [x] **5 · Workflow in quattro job e compilazione senza chiave**
   - Obiettivo: criteri 1–9, 12 (struttura del workflow) e 15; domanda 1 risolta. Lo script del task 2 (criteri 9, 10, 13 e 14) qui si collega al job dei controlli; firma e controllo della firma (criteri 5 e 6) vengono dal task 4. Nel job di firma lo script del task 4 si chiama **senza** `--cli` (serve solo ai test, che usano la CLI della radice), e nessun passo carica il `.sig` se il controllo fallisce.
   - `.github/workflows/desktop-release.yml`:
     - **controlli** (Linux, sola lettura): `checkReleaseRef.mjs` del task 2, con il checkout completo per avere `origin/main`;
