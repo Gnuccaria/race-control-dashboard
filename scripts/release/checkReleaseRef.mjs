@@ -1,0 +1,120 @@
+// Primo job del workflow «Installer desktop» (.github/workflows/desktop-release.yml): controlla da dove parte
+// l'esecuzione prima di compilare e firmare, e sceglie l'environment del job di firma.
+// - Con un tag (anche avviato a mano): il tag deve essere `v` + la versione di package.json e il suo commit deve
+//   essere contenuto in origin/main (serve il checkout completo). Altrimenti l'esecuzione si ferma qui.
+// - Con un avvio a mano da un branch: `main` usa firma-rilascio, ogni altro branch firma-prova.
+// Scrive evento, ref, commit, versione ed environment nel riepilogo dell'esecuzione, che Niko legge prima di
+// approvare la firma, e restituisce environment e versione come output del passo.
+// Si lancia dalla radice del repository: `node scripts/release/checkReleaseRef.mjs`. Test: checkReleaseRef.test.mjs.
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Environment di GitHub che custodiscono le chiavi di firma (Settings → Environments). */
+export const SIGNING_ENVIRONMENTS = Object.freeze({ release: 'firma-rilascio', test: 'firma-prova' });
+
+const MAIN_REF = 'origin/main';
+
+function unexpectedEvent(eventName, refType) {
+  return new Error(`Evento inatteso (${eventName || 'nessuno'}, ref di tipo ${refType || 'nessuno'}): il rilascio parte solo da un tag v* o da un avvio a mano.`);
+}
+
+/** Environment del job di firma: un tag usa sempre firma-rilascio; un avvio a mano da main anche; il resto firma-prova. */
+export function chooseSigningEnvironment({ eventName, refType, refName }) {
+  if (refType === 'tag' && (eventName === 'push' || eventName === 'workflow_dispatch')) return SIGNING_ENVIRONMENTS.release;
+  if (refType === 'branch' && eventName === 'workflow_dispatch') {
+    return refName === 'main' ? SIGNING_ENVIRONMENTS.release : SIGNING_ENVIRONMENTS.test;
+  }
+  throw unexpectedEvent(eventName, refType);
+}
+
+/**
+ * Controlla la ref dell'esecuzione. `isOnMain(sha)` si chiama solo per i tag.
+ * Restituisce environment e versione, o lancia un errore con il motivo del blocco.
+ */
+export function checkReleaseRef({ eventName, refType, refName, sha, version, isOnMain }) {
+  const environment = chooseSigningEnvironment({ eventName, refType, refName });
+  if (refType === 'tag') {
+    const expectedTag = `v${version}`;
+    if (refName !== expectedTag) {
+      throw new Error(`Il tag ${refName} non corrisponde alla versione di package.json (${version}): il tag atteso è ${expectedTag}.`);
+    }
+    if (!isOnMain(sha)) {
+      throw new Error(`Il tag ${refName} punta al commit ${sha} che non è su main: i rilasci si fanno solo da main aggiornato.`);
+    }
+  }
+  return { environment, version };
+}
+
+/** Vero se il commit è contenuto in origin/main; errore se git non sa rispondere (per esempio origin/main assente). */
+export function isCommitOnMain(sha, cwd) {
+  const result = spawnSync('git', ['merge-base', '--is-ancestor', sha, MAIN_REF], { cwd, encoding: 'utf8' });
+  if (result.status === 0) return true;
+  if (result.status === 1) return false;
+  const detail = (result.stderr || result.error?.message || '').trim();
+  throw new Error(`Impossibile controllare se il commit ${sha} è su main: ${MAIN_REF} non è disponibile o il commit non esiste. Serve il checkout completo (fetch-depth: 0). ${detail}`.trim());
+}
+
+/** Valore sicuro dentro una cella della tabella Markdown: niente a capo, backtick né `|` che spezzi la riga. */
+function tableCell(value) {
+  const text = String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/`/g, "'").replace(/\|/g, '\\|');
+  return text ? `\`${text}\`` : '—';
+}
+
+/** Riepilogo dell'esecuzione (GITHUB_STEP_SUMMARY), in Markdown. */
+export function formatSummary({ eventName, refType, refName, sha, version, environment, error }) {
+  const rows = [
+    ['Evento', eventName],
+    [refType === 'tag' ? 'Tag' : 'Branch', refName],
+    ['Commit', sha],
+    ['Versione di package.json', version],
+    ['Environment della firma', environment],
+  ];
+  const lines = [
+    '## Controllo del rilascio',
+    '',
+    '| Dato | Valore |',
+    '| --- | --- |',
+    ...rows.map(([label, value]) => `| ${label} | ${tableCell(value)} |`),
+    '',
+  ];
+  if (error) lines.push(`**Esecuzione fermata:** ${String(error).replace(/[\r\n]+/g, ' ')}`, '');
+  return `${lines.join('\n')}\n`;
+}
+
+/** Output del passo (GITHUB_OUTPUT): una riga `nome=valore` ciascuno. */
+export function formatOutputs({ environment, version }) {
+  return `environment=${environment}\nversion=${version}\n`;
+}
+
+function readPackageVersion(cwd) {
+  const { version } = JSON.parse(readFileSync(resolve(cwd, 'package.json'), 'utf8'));
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(`Versione di package.json non valida: ${JSON.stringify(version)}.`);
+  }
+  return version;
+}
+
+function main() {
+  const cwd = process.cwd();
+  const { GITHUB_EVENT_NAME: eventName, GITHUB_REF_TYPE: refType, GITHUB_REF_NAME: refName, GITHUB_SHA: sha } = process.env;
+  const details = { eventName, refType, refName, sha, version: undefined };
+  const writeSummary = (extra) => {
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, formatSummary({ ...details, ...extra }));
+  };
+  try {
+    details.version = readPackageVersion(cwd);
+    const result = checkReleaseRef({ ...details, isOnMain: (commit) => isCommitOnMain(commit, cwd) });
+    writeSummary({ environment: result.environment });
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, formatOutputs(result));
+    console.log(`Controllo del rilascio superato: ${refName} (${sha}), versione ${result.version}, firma con ${result.environment}.`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    writeSummary({ error: message });
+    console.error(message);
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

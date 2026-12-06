@@ -101,7 +101,7 @@ describe('riepilogo e output', () => {
     const summary = formatSummary({ ...details, refType: 'branch', eventName: 'workflow_dispatch', refName: 'claude/a|b`c\nd', environment: 'firma-prova' });
     const refRow = summary.split('\n').find((line) => line.includes('claude/a'));
     expect(refRow).toBeDefined();
-    expect(refRow).not.toContain('`c');
+    expect(refRow).not.toContain('b`c');
     expect(refRow.replace(/\\\|/g, '').split('|').length).toBe(4);
     expect(summary).not.toMatch(/^d/m);
   });
