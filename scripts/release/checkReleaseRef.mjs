@@ -1,5 +1,6 @@
-// Primo job del workflow «Installer desktop» (.github/workflows/desktop-release.yml): controlla da dove parte
-// l'esecuzione prima di compilare e firmare, e sceglie l'environment del job di firma.
+// Pensato per il primo job del workflow «Installer desktop» (.github/workflows/desktop-release.yml), a cui si
+// collega con il passaggio ai job separati: controlla da dove parte l'esecuzione prima di compilare e firmare,
+// e sceglie l'environment del job di firma.
 // - Con un tag (anche avviato a mano): il tag deve essere `v` + la versione di package.json e il suo commit deve
 //   essere contenuto in origin/main (serve il checkout completo). Altrimenti l'esecuzione si ferma qui.
 // - Con un avvio a mano da un branch: `main` usa firma-rilascio, ogni altro branch firma-prova.
@@ -15,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 export const SIGNING_ENVIRONMENTS = Object.freeze({ release: 'firma-rilascio', test: 'firma-prova' });
 
 const MAIN_REF = 'origin/main';
+/** Hash completo di un commit (SHA-1 o SHA-256), come lo imposta GitHub in GITHUB_SHA. */
+const COMMIT_SHA_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 function unexpectedEvent(eventName, refType) {
   return new Error(`Evento inatteso (${eventName || 'nessuno'}, ref di tipo ${refType || 'nessuno'}): il rilascio parte solo da un tag v* o da un avvio a mano.`);
@@ -35,6 +38,7 @@ export function chooseSigningEnvironment({ eventName, refType, refName }) {
  */
 export function checkReleaseRef({ eventName, refType, refName, sha, version, isOnMain }) {
   const environment = chooseSigningEnvironment({ eventName, refType, refName });
+  if (!COMMIT_SHA_PATTERN.test(sha ?? '')) throw new Error(`Commit non valido: ${JSON.stringify(sha ?? null)}.`);
   if (refType === 'tag') {
     const expectedTag = `v${version}`;
     if (refName !== expectedTag) {
@@ -56,17 +60,22 @@ export function isCommitOnMain(sha, cwd) {
   throw new Error(`Impossibile controllare se il commit ${sha} è su main: ${MAIN_REF} non è disponibile o il commit non esiste. Serve il checkout completo (fetch-depth: 0). ${detail}`.trim());
 }
 
-/** Valore sicuro dentro una cella della tabella Markdown: niente a capo, backtick né `|` che spezzi la riga. */
-function tableCell(value) {
+/**
+ * Testo esterno (nomi di ref, messaggi che li contengono) reso innocuo nel Markdown del riepilogo: dentro un
+ * blocco di codice inline, senza a capo, backtick né `|` che spezzi una riga della tabella.
+ */
+function inlineCode(value) {
   const text = String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/`/g, "'").replace(/\|/g, '\\|');
   return text ? `\`${text}\`` : '—';
 }
+
+const REF_LABELS = Object.freeze({ tag: 'Tag', branch: 'Branch' });
 
 /** Riepilogo dell'esecuzione (GITHUB_STEP_SUMMARY), in Markdown. */
 export function formatSummary({ eventName, refType, refName, sha, version, environment, error }) {
   const rows = [
     ['Evento', eventName],
-    [refType === 'tag' ? 'Tag' : 'Branch', refName],
+    [REF_LABELS[refType] ?? 'Ref', refName],
     ['Commit', sha],
     ['Versione di package.json', version],
     ['Environment della firma', environment],
@@ -76,10 +85,10 @@ export function formatSummary({ eventName, refType, refName, sha, version, envir
     '',
     '| Dato | Valore |',
     '| --- | --- |',
-    ...rows.map(([label, value]) => `| ${label} | ${tableCell(value)} |`),
+    ...rows.map(([label, value]) => `| ${label} | ${inlineCode(value)} |`),
     '',
   ];
-  if (error) lines.push(`**Esecuzione fermata:** ${String(error).replace(/[\r\n]+/g, ' ')}`, '');
+  if (error) lines.push(`**Esecuzione fermata:** ${inlineCode(error)}`, '');
   return `${lines.join('\n')}\n`;
 }
 
@@ -106,8 +115,10 @@ function main() {
   try {
     details.version = readPackageVersion(cwd);
     const result = checkReleaseRef({ ...details, isOnMain: (commit) => isCommitOnMain(commit, cwd) });
-    writeSummary({ environment: result.environment });
+    // Prima gli output e poi il riepilogo: se la scrittura degli output fallisce, il riepilogo mostra solo l'errore.
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, formatOutputs(result));
+    else if (process.env.GITHUB_ACTIONS === 'true') throw new Error('GITHUB_OUTPUT mancante: il job di firma non saprebbe quale environment usare.');
+    writeSummary({ environment: result.environment });
     console.log(`Controllo del rilascio superato: ${refName} (${sha}), versione ${result.version}, firma con ${result.environment}.`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
