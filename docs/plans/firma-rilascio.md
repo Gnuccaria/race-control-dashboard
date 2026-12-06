@@ -41,7 +41,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Verifica: il test fallisce prima della modifica; `npm run check` verde; CI della PR verde (la CI installa con il flag nuovo).
   - Dipende da: niente.
 
-- [ ] **2 · Controllo di tag, versione e commit su `main`**
+- [x] **2 · Controllo di tag, versione e commit su `main`**
   - Obiettivo: criteri 10, 13, 14 e la scelta dell'environment del criterio 9. Uno script Node senza dipendenze, `scripts/release/checkReleaseRef.mjs`:
     - con un tag, controlla che sia `v` + la versione di `package.json` e che il commit sia contenuto in `origin/main` (`git merge-base --is-ancestor`), altrimenti esce con errore e con i messaggi della spec;
     - con un avvio a mano, sceglie l'environment (`main` → `firma-rilascio`, altro branch → `firma-prova`);
