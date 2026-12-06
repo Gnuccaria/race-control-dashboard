@@ -19,7 +19,7 @@ Prima di qualsiasi altra cosa:
 
 ## 2. Segui la procedura
 Leggi `docs/rilascio.md` e seguilo passo per passo: è l'unica fonte della procedura, qui non è copiata. In particolare:
-- «Prima di tutto»: si parte da `main` aggiornato, mai da un branch, con `npm run check` verde e la CI verde su `main` (`gh api "repos/Gnuccaria/race-control-dashboard/actions/runs?branch=main&per_page=5"`).
+- «Prima di tutto»: si parte da `main` aggiornato, mai da un branch; nel container vuol dire `origin/main` dopo `git fetch origin main`, mai il `main` locale, che può essere vecchio; con `npm run check` verde e la CI verde su `main` (`gh api "repos/Gnuccaria/race-control-dashboard/actions/runs?branch=main&per_page=5"`).
 - Server e sito: migrazioni online **prima** del deploy.
 - App: versione con PR e merge di Niko, poi tag uguale alla versione con la `v`.
 

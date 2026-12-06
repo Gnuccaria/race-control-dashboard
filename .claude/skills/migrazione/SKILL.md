@@ -9,10 +9,10 @@ Le migrazioni esistenti **non si modificano mai** (quelle già su `main` le bloc
 
 ## 1. Numero successivo
 1. `git fetch origin main`.
-2. Guarda l'ultima migrazione sia sul branch sia su `main`:
+2. Guarda l'ultima migrazione sia sul branch sia su `origin/main` (mai il `main` locale, che nel container può essere vecchio):
    - `git ls-files server/migrations | sort | tail -1`
    - `git ls-tree --name-only origin/main server/migrations/ | sort | tail -1`
-3. Usa il numero più alto + 1, a 4 cifre. Se `main` ha numeri che il branch non ha, prima allinea il branch a `main` (o fermati e chiedi): due migrazioni con lo stesso numero non si risolvono dopo.
+3. Usa il numero più alto + 1, a 4 cifre. Se `origin/main` ha numeri che il branch non ha, prima allinea il branch a `origin/main` (o fermati e chiedi): due migrazioni con lo stesso numero non si risolvono dopo.
 
 ## 2. Il file
 1. Nome: `server/migrations/00NN_descrizione_in_inglese.sql` (minuscole e trattini bassi, come le altre).
