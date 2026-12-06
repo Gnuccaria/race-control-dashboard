@@ -51,7 +51,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Verifica: test prima rossi, poi verdi; `npm run check` verde.
   - Dipende da: niente.
 
-- [ ] **3 · Mini progetto della CLI di Tauri per il job di firma**
+- [x] **3 · Mini progetto della CLI di Tauri per il job di firma**
   - Obiettivo: decisione 2 della spec. Una cartella con solo `@tauri-apps/cli` alla stessa versione esatta dell'app (oggi 2.12.4, quella del lockfile della radice), installabile con `npm ci --ignore-scripts`.
   - File: `.github/firma/package.json` (`private: true`, versione esatta senza `^`), `.github/firma/package-lock.json` (generato con `npm install --ignore-scripts` in quella cartella), `scripts/release/signingProject.test.mjs` (stessa versione del lockfile della radice; nessun'altra dipendenza diretta; le dipendenze nel lockfile sono solo `@tauri-apps/cli` e i suoi pacchetti nativi `@tauri-apps/cli-*`).
   - Controllare che `eslint`, `vitest` e `tsc` non entrino in `.github/firma/` (se serve, aggiungerla agli `ignore`/`exclude`).
