@@ -59,9 +59,24 @@ describe('mini progetto della CLI di Tauri per la firma', () => {
     }
   });
 
-  it('i pacchetti nativi della CLI sono opzionali (si installa solo quello del sistema)', () => {
-    const natives = Object.entries(readSigningLock().packages).filter(([key]) => NATIVE_CLI_LOCK_KEY.test(key));
-    expect(natives.length).toBeGreaterThan(0);
-    for (const [key, entry] of natives) expect(entry.optional, key).toBe(true);
+  it('i pacchetti nativi sono esattamente quelli opzionali della CLI (si installa solo quello del sistema)', () => {
+    const packages = readSigningLock().packages;
+    const natives = Object.entries(packages).filter(([key]) => NATIVE_CLI_LOCK_KEY.test(key));
+    const declaredNatives = packages[CLI_LOCK_KEY].optionalDependencies ?? {};
+    expect(natives.map(([key]) => key.replace(/^node_modules\//, '')).sort()).toEqual(Object.keys(declaredNatives).sort());
+    for (const [key, entry] of natives) {
+      expect(entry.optional, key).toBe(true);
+      expect(declaredNatives[key.replace(/^node_modules\//, '')], key).toBe(entry.version);
+    }
+  });
+
+  it('ogni pacchetto viene dal registro npm con la stessa impronta del lockfile dell\'app', () => {
+    const appPackages = readJson(join(ROOT, 'package-lock.json')).packages;
+    const entries = Object.entries(readSigningLock().packages).filter(([key]) => key !== '');
+    for (const [key, entry] of entries) {
+      expect(entry.resolved, key).toMatch(/^https:\/\/registry\.npmjs\.org\/@tauri-apps\//);
+      expect(entry.integrity, key).toMatch(/^sha512-/);
+      expect(entry.integrity, key).toBe(appPackages[key]?.integrity);
+    }
   });
 });
