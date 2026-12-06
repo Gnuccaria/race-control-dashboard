@@ -196,6 +196,8 @@ describe('controllo della firma', () => {
     expect(() => verify({ signature: Buffer.from('untrusted comment: x\nabc\n').toString('base64') })).toThrow(/firma/i);
     const short = editSignatureLines(signature, (lines) => { lines[1] = lines[1].slice(0, 20); });
     expect(() => verify({ signature: short })).toThrow(/firma/i);
+    const extra = editSignatureLines(signature, (lines) => { lines.push('riga in più'); });
+    expect(() => verify({ signature: extra })).toThrow(/firma/i);
   });
 
   it('rifiuta una chiave pubblica malformata', () => {
@@ -271,6 +273,7 @@ describe('script a riga di comando', () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toMatch(/chiave/i);
     expect(existsSync(join(dir, 'latest.json'))).toBe(false);
+    expect(existsSync(`${file}.sig`)).toBe(false);
   });
 
   it('rifiuta un installer con un nome diverso da quello atteso per la versione', () => {

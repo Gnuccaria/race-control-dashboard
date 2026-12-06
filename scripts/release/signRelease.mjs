@@ -106,7 +106,8 @@ function parsePublicKey(publicKey) {
 function parseSignature(signature) {
   const label = 'Firma';
   const lines = decodeBase64Text(signature, label).split('\n').map((line) => line.replace(/\r$/, ''));
-  if (!lines[0]?.startsWith(UNTRUSTED_COMMENT_PREFIX) || !lines[2]?.startsWith(TRUSTED_COMMENT_PREFIX)) {
+  const extraLines = lines.slice(4).filter((line) => line.trim() !== '');
+  if (!lines[0]?.startsWith(UNTRUSTED_COMMENT_PREFIX) || !lines[2]?.startsWith(TRUSTED_COMMENT_PREFIX) || extraLines.length > 0) {
     throw new Error(`${label} non valida: formato minisign atteso (4 righe).`);
   }
   const bytes = decodeBase64Line(lines[1], 2 + KEY_ID_LENGTH + SIGNATURE_LENGTH, label);
@@ -218,9 +219,18 @@ function main() {
       configPublicKey: readConfigPublicKey(),
       envPublicKey: process.env.TAURI_SIGNING_PUBLIC_KEY,
     });
-    const signature = signInstaller({ file, version, cliPath: values.cli ? resolve(values.cli) : DEFAULT_TAURI_CLI });
-    const { trustedComment } = verifySignature({ file, signature, publicKey, expectedVersion: version });
     const latestPath = join(dirname(file), 'latest.json');
+    rmSync(latestPath, { force: true });
+    // --cli serve ai test (la CI non installa .github/firma/): il workflow non lo passa mai.
+    const signature = signInstaller({ file, version, cliPath: values.cli ? resolve(values.cli) : DEFAULT_TAURI_CLI });
+    let trustedComment;
+    try {
+      ({ trustedComment } = verifySignature({ file, signature, publicKey, expectedVersion: version }));
+    } catch (error) {
+      // Una firma non controllata non deve restare su disco, dove un passo successivo potrebbe consegnarla.
+      rmSync(`${file}.sig`, { force: true });
+      throw error;
+    }
     writeFileSync(latestPath, `${JSON.stringify(buildLatestJson({ version, signature }), null, 2)}\n`);
     console.log(`Firma controllata (${environment}): ${trustedComment}`);
     console.log(`Scritti ${basename(file)}.sig e latest.json.`);
