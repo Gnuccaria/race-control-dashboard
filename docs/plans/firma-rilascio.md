@@ -35,7 +35,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Verifica: test prima rossi, poi verdi; `npm run check` verde; prova dal vivo in una sessione nuova (i permessi si caricano all'avvio): `git tag v0.0.0-prova` rifiutato senza conferma, `git push origin <branch claude/*>` accettato.
   - Dipende da: niente. Va fatto per primo.
 
-- [ ] **1 · `--ignore-scripts` su ogni `npm ci` dei workflow**
+- [x] **1 · `--ignore-scripts` su ogni `npm ci` dei workflow**
   - Obiettivo: criterio 11 della spec. Nessuno script di installazione npm nella CI e nella compilazione del rilascio.
   - File: `.github/workflows/ci.yml`, `.github/workflows/desktop-release.yml` (il passo «Dipendenze npm» di oggi), `scripts/configGuards.test.mjs` (test: ogni riga `npm ci` nei file di `.github/workflows/` contiene `--ignore-scripts`).
   - Verifica: il test fallisce prima della modifica; `npm run check` verde; CI della PR verde (la CI installa con il flag nuovo).
@@ -88,7 +88,8 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
     - `.claude/skills/rilascio/SKILL.md`: stesso cambiamento nella parte sull'app (oggi «tag uguale alla versione con la `v`» fatto dall'agente con conferma). L'agente si ferma dopo i controlli e mostra i due comandi; dopo il push del tag da parte di Niko segue l'esecuzione e ricorda cosa controllare prima di «Approve». Il blocco sulla casella della Fase 9 resta;
     - `docs/decisioni/0008-firma-separata-e-approvazione.md` (nuova) e il rimando in `0007`, togliendo da `0007` la riga sulle correzioni in sospeso;
     - `CLAUDE.md`: la riga del rilascio nei «Comandi» cita l'approvazione nella firma (i tag sono già stati sistemati nel task 0);
-    - commenti in testa a `desktop-release.yml`, se non sono già allineati nel task 5.
+    - commenti in testa a `desktop-release.yml`, se non sono già allineati nel task 5;
+    - `docs/specs/firma-rilascio.md`: precisare nella spec (decisione 3) che con `--ignore-scripts` vengono saltati anche gli script di `esbuild` e `workerd`, verificati non necessari.
   - Verifica: rilettura contro la spec e il workflow unito; `npm run check` verde.
   - Dipende da: 5 unito.
 
