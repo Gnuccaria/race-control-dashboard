@@ -37,20 +37,19 @@ Il job di firma parte solo dopo l'approvazione di Niko (Actions → l'esecuzione
 Prima di cliccare **Approve**, controllare nella pagina dell'esecuzione e nel suo riepilogo:
 - **Rilascio:** evento `push` e ref uguale al tag `vX.Y.Z` appena creato, con la versione del rilascio; environment `firma-rilascio`.
 - **Prova da `main`:** evento `workflow_dispatch` e ref `main`; environment `firma-rilascio`.
-- **Prova da un branch `claude/*`** (solo finché esiste l'environment `firma-prova`): evento `workflow_dispatch` e ref uguale al branch della prova; environment `firma-prova`.
 
 Se l'esecuzione parte da altro (un altro tag, un altro branch, un evento inatteso, un'esecuzione che Niko non ha avviato), **Reject**.
 
 ## Prova senza pubblicare
 Actions → «Installer desktop» → Run workflow. L'avvio a mano fa **solo la prova**: CI, controlli, compilazione, firma e controllo della firma, e nessuna release. Installer firmato, `.sig` e `latest.json` restano come artifact dell'esecuzione per 7 giorni.
 - Da `main` usa l'environment `firma-rilascio` e la chiave vera: la firma si controlla con la chiave pubblica di `src-tauri/tauri.conf.json`.
-- Da un branch `claude/*` usa l'environment `firma-prova`, con una chiave di prova, finché esiste. Da altri branch il job di firma non parte.
+- Da qualunque altro branch l'esecuzione **si ferma nei controlli**, prima di compilazione e firma, con il messaggio «L'avvio a mano è previsto solo da main» nel riepilogo. Non chiede l'approvazione e non tocca nessun environment. Per provare una modifica al workflow prima del merge serve ricreare un environment di prova con una chiave di prova e riattivarlo in `scripts/release/checkReleaseRef.mjs`, con una PR.
 - Da un tag non è previsto: se un'esecuzione a mano su un tag chiede l'approvazione, **Reject**.
 
 ## Cosa deve esserci su GitHub
 Settings → Environments:
 - **`firma-rilascio`**: approvazione obbligatoria di Niko, «Prevent self-review» spento, «Allow administrators to bypass configured protection rules» spento; tag `v*` e branch `main`. Secrets: `TAURI_SIGNING_PRIVATE_KEY` (contenuto del file della chiave privata) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-- **`firma-prova`** (solo per le prove, finché serve): approvazione obbligatoria di Niko; branch `claude/*`. Secrets della chiave di prova con gli stessi nomi e la variabile `TAURI_SIGNING_PUBLIC_KEY`, la chiave pubblica di prova.
+- Nessun altro environment: quello di prova (`firma-prova`) è stato cancellato dopo la prova da `main` del 6/12/2026. Se ricompare (GitHub crea da solo un environment nominato da un job), va cancellato.
 
 Settings → Rules → Rulesets: **`Tag di rilascio`**, attivo sui tag `v*`, con creazione, modifica e cancellazione riservate agli amministratori del repository.
 
