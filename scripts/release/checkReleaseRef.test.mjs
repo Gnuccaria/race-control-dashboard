@@ -27,10 +27,16 @@ describe('scelta dell\'environment di firma', () => {
     expect(chooseSigningEnvironment({ eventName: 'workflow_dispatch', refType: 'tag', refName: 'v1.2.3' })).toBe('firma-rilascio');
   });
 
-  it('un avvio a mano da main usa firma-rilascio, da ogni altro branch firma-prova', () => {
+  it('un avvio a mano da main usa firma-rilascio', () => {
     expect(chooseSigningEnvironment({ eventName: 'workflow_dispatch', refType: 'branch', refName: 'main' })).toBe('firma-rilascio');
-    expect(chooseSigningEnvironment({ eventName: 'workflow_dispatch', refType: 'branch', refName: 'claude/prova-123' })).toBe('firma-prova');
-    expect(chooseSigningEnvironment({ eventName: 'workflow_dispatch', refType: 'branch', refName: 'main-vecchio' })).toBe('firma-prova');
+  });
+
+  it('un avvio a mano da ogni altro branch si ferma e dice il branch', () => {
+    for (const refName of ['claude/prova-123', 'main-vecchio', 'v1.2.3', '']) {
+      const run = () => chooseSigningEnvironment({ eventName: 'workflow_dispatch', refType: 'branch', refName });
+      expect(run).toThrow(/solo da main/);
+      if (refName) expect(run).toThrow(refName);
+    }
   });
 
   it('i nomi degli environment sono quelli configurati su GitHub', () => {
@@ -81,14 +87,14 @@ describe('controllo di tag, versione e commit', () => {
       .toThrow(/v9\.9\.9/);
   });
 
-  it('un avvio a mano da un branch non controlla main e sceglie l\'environment dal branch', () => {
+  it('un avvio a mano da main non controlla main e usa firma-rilascio; da un altro branch si ferma', () => {
     const neverCalled = () => {
       throw new Error('isOnMain non va chiamato per un branch');
     };
     expect(checkReleaseRef({ eventName: 'workflow_dispatch', refType: 'branch', refName: 'main', sha: SHA, version: '1.2.3', isOnMain: neverCalled }))
       .toEqual({ environment: 'firma-rilascio', version: '1.2.3' });
-    expect(checkReleaseRef({ eventName: 'workflow_dispatch', refType: 'branch', refName: 'claude/x', sha: SHA, version: '1.2.3', isOnMain: neverCalled }))
-      .toEqual({ environment: 'firma-prova', version: '1.2.3' });
+    expect(() => checkReleaseRef({ eventName: 'workflow_dispatch', refType: 'branch', refName: 'claude/x', sha: SHA, version: '1.2.3', isOnMain: neverCalled }))
+      .toThrow(/solo da main/);
   });
 });
 
@@ -249,12 +255,15 @@ describe('lo script nel workflow, su un repository git temporaneo', () => {
     expect(result.summary).toContain('workflow_dispatch');
   });
 
-  it('un avvio a mano da un altro branch sceglie firma-prova', () => {
+  it('un avvio a mano da un altro branch si ferma prima di compilazione e firma, senza output', () => {
     const { root, sideSha } = createRepository();
     const result = runScript(root, { eventName: 'workflow_dispatch', refType: 'branch', refName: 'claude/prova', sha: sideSha });
-    expect(result.status).toBe(0);
-    expect(result.output).toBe('environment=firma-prova\nversion=1.2.3\n');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/solo da main/);
     expect(result.summary).toContain('claude/prova');
+    expect(result.summary).toMatch(/solo da main/);
+    expect(result.summary).toMatch(/\| Environment della firma \| — \|/);
+    expect(result.output).toBe('');
   });
 
   it('senza origin/main si ferma e chiede il checkout completo', () => {
