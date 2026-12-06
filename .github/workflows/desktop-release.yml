@@ -21,8 +21,9 @@
 # Dove stanno le impostazioni (GitHub → Settings):
 #   - Environments → firma-rilascio (tag v* e main), con approvazione obbligatoria, l'unico environment. Secrets:
 #     TAURI_SIGNING_PRIVATE_KEY (contenuto del file della chiave privata) e TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
-#     La firma si controlla sempre con plugins.updater.pubkey di src-tauri/tauri.conf.json; la variabile
-#     TAURI_SIGNING_PUBLIC_KEY passata al passo di firma resta vuota (serviva all'environment di prova, cancellato).
+#     La firma si controlla sempre con plugins.updater.pubkey di src-tauri/tauri.conf.json. La variabile
+#     TAURI_SIGNING_PUBLIC_KEY passata al passo di firma serviva all'environment di prova, cancellato, e non va
+#     impostata: con firma-rilascio, se fosse diversa dalla chiave delle app, la firma si fermerebbe.
 #   - Secrets and variables → Actions → Variables: VITE_CREW_API_URL (indirizzo del server su Cloudflare).
 #
 # Le azioni sono fissate all'hash del commit (il commento dice la versione).
