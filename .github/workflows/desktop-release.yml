@@ -15,7 +15,7 @@
 #   3. firma: l'unico job con la chiave, nell'environment scelto dai controlli, che chiede l'approvazione di Niko.
 #      Installa solo la CLI di Tauri di .github/firma/, firma, controlla la firma con la chiave pubblica delle app
 #      e prepara latest.json (scripts/release/signRelease.mjs);
-#   4. pubblicazione: solo per i tag, l'unico job che scrive sul repository; crea la release sul tag già esistente.
+#   4. pubblicazione: solo per il push di un tag, l'unico job che scrive sul repository; crea la release sul tag già esistente.
 #
 # Dove stanno le impostazioni (GitHub → Settings):
 #   - Environments → firma-rilascio (tag v* e main) e firma-prova (branch claude/*, solo per le prove), con
@@ -107,6 +107,8 @@ jobs:
           path: ${{ runner.temp }}/installer/
           retention-days: 7
           if-no-files-found: error
+          # Con «Re-run all jobs» l'artifact dell'esecuzione precedente si sostituisce invece di fermare il job.
+          overwrite: true
 
   firma:
     name: Firma dell'aggiornamento
@@ -161,12 +163,13 @@ jobs:
           path: ${{ runner.temp }}/rilascio/
           retention-days: 7
           if-no-files-found: error
+          overwrite: true
 
   pubblicazione:
     name: Pubblicazione della release
     needs: [controlli, firma]
-    # Solo per i tag: l'avvio a mano fa solo la prova e non pubblica nulla.
-    if: github.ref_type == 'tag'
+    # Solo per il push di un tag: l'avvio a mano fa solo la prova e non pubblica nulla, anche se parte da un tag.
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Solo questo job scrive: crea la release. Non vede la chiave di firma.

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { RELEASE_NOTES } from './signRelease.mjs';
+import { installerFileName, RELEASE_NOTES } from './signRelease.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const workflowText = readFileSync(join(ROOT, '.github', 'workflows', 'desktop-release.yml'), 'utf8');
@@ -17,8 +17,13 @@ const releaseConfig = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.rel
 const EXPECTED_JOBS = ['ci', 'controlli', 'compilazione', 'firma', 'pubblicazione'];
 const PINNED_ACTION = (name) => new RegExp(`uses:\\s*${name.replace('/', '\\/')}@[0-9a-f]{40}\\b`);
 
-/** Riga senza commento: toglie le righe di solo commento e la parte dopo ` #` (es. la versione delle azioni). */
-const stripComment = (line) => (/^\s*#/.test(line) ? '' : line.replace(/\s+#.*$/, ''));
+/**
+ * Riga senza commento: toglie solo le righe di solo commento. I commenti in fondo alla riga restano, perché un ` #`
+ * può stare anche dentro una stringa di `run:` e troncarlo nasconderebbe ai test quello che segue.
+ */
+const stripComment = (line) => (/^\s*#/.test(line) ? '' : line);
+/** Tutto il workflow senza le righe di commento, intestazione e job `ci` compresi. */
+const workflowCode = workflowText.split('\n').map(stripComment).join('\n');
 
 /** Job del workflow: nome → righe (senza commenti) e testo originale (con i commenti). */
 function splitJobs(text) {
@@ -128,15 +133,21 @@ describe('workflow Installer desktop: environment e segreti', () => {
     expect(signStep).toMatch(/TAURI_SIGNING_PRIVATE_KEY_PASSWORD:\s*\$\{\{\s*secrets\.TAURI_SIGNING_PRIVATE_KEY_PASSWORD\s*\}\}/);
     expect(signStep).toMatch(/TAURI_SIGNING_PUBLIC_KEY:\s*\$\{\{\s*vars\.TAURI_SIGNING_PUBLIC_KEY\s*\}\}/);
 
-    const codeWithoutSignStep = [...jobs].flatMap(([name, found]) =>
-      name === 'firma' ? signingSteps.filter((_, index) => index !== signIndex) : [found.code]);
-    for (const text of codeWithoutSignStep) expect(text).not.toMatch(/TAURI_SIGNING_PRIVATE_KEY/);
-    // Fuori dal passo di firma, nel job di firma non serve nessun segreto (né a livello di job).
-    expect(job('firma').code.replace(signStep, '')).not.toMatch(/secrets\./);
+    // Fuori dal passo di firma nessun segreto in tutto il workflow: né nell'intestazione (env globale), né nel job
+    // ci, né a livello del job di firma. Il token della pubblicazione è github.token.
+    expect(workflowCode).toContain(signStep);
+    const codeWithoutSignStep = workflowCode.replace(signStep, '');
+    expect(codeWithoutSignStep).not.toMatch(/TAURI_SIGNING_PRIVATE_KEY/);
+    expect(codeWithoutSignStep).not.toMatch(/\bsecrets\b/);
   });
 
-  it('nessun job tranne quello di firma vede segreti (il token della pubblicazione è github.token)', () => {
-    for (const name of ['controlli', 'compilazione', 'pubblicazione']) expect(job(name).code).not.toMatch(/secrets\./);
+  it('nessun job eredita i segreti del repository (secrets: inherit)', () => {
+    expect(workflowCode).not.toMatch(/secrets:\s*inherit/);
+  });
+
+  it('il controllo dei segreti vede anche intestazione e job ci', () => {
+    expect(workflowCode).toMatch(/^on:/m);
+    expect(workflowCode).toContain(job('ci').code);
   });
 });
 
@@ -231,7 +242,9 @@ describe('workflow Installer desktop: firma', () => {
     expect(steps[signIndex]).toMatch(/--installer\s/);
     expect(steps[signIndex]).toMatch(/--version\s/);
     expect(steps[signIndex]).toMatch(/--environment\s/);
-    expect(stepIndex(steps, PINNED_ACTION('actions/download-artifact'))).toBeLessThan(signIndex);
+    const downloadIndex = stepIndex(steps, PINNED_ACTION('actions/download-artifact'));
+    expect(downloadIndex).toBeGreaterThanOrEqual(0);
+    expect(downloadIndex).toBeLessThan(signIndex);
     const uploadIndex = stepIndex(steps, PINNED_ACTION('actions/upload-artifact'));
     expect(uploadIndex).toBeGreaterThan(signIndex);
     // Nessun passo che giri anche dopo un errore: se il controllo della firma fallisce, non si carica nulla.
@@ -242,8 +255,8 @@ describe('workflow Installer desktop: firma', () => {
 describe('workflow Installer desktop: pubblicazione', () => {
   const publishJob = job('pubblicazione');
 
-  it('parte solo per i tag, senza environment', () => {
-    expect(jobKey(publishJob, 'if')).toBe("github.ref_type == 'tag'");
+  it('parte solo per il push di un tag (non per un avvio a mano, nemmeno da un tag), senza environment', () => {
+    expect(jobKey(publishJob, 'if')).toBe("github.event_name == 'push' && github.ref_type == 'tag'");
     expect(jobKey(publishJob, 'environment')).toBeUndefined();
   });
 
@@ -256,6 +269,15 @@ describe('workflow Installer desktop: pubblicazione', () => {
 
   it('non compila e non firma', () => {
     expect(publishJob.code).not.toMatch(/npm\s+(ci|run|install)\b|signRelease|tauri/);
+  });
+});
+
+describe('workflow Installer desktop: nome dell\'installer', () => {
+  it('ogni nome scritto nel workflow è quello di installerFileName', () => {
+    const names = [...workflowText.matchAll(/Race[^"'\s/]*setup\.exe/g)].map((match) => match[0]);
+    // Firma e pubblicazione: almeno due, altrimenti il test passerebbe a vuoto.
+    expect(names.length).toBeGreaterThanOrEqual(2);
+    for (const name of names) expect(name.replace('${VERSION}', '9.8.7')).toBe(installerFileName('9.8.7'));
   });
 });
 
