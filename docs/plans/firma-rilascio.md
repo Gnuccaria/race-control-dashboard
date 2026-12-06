@@ -19,8 +19,10 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
 - Per non dipendere da questa trasformazione, il job di compilazione **rinomina** il file in `Race.Control.Dashboard_<versione>_x64-setup.exe` prima di salvarlo come artifact, cioè lo stesso nome della v1.0.1.
 - Artifact, file firmato, nome nella release e `url` di `latest.json` usano tutti lo stesso nome, calcolato da una sola funzione (`installerFileName(version)`) e controllato da un test.
 
-## Già verificato (5/12/2026)
-- `npm ci --ignore-scripts` (radice e `server/`) seguito da `npm run check` è verde (809 test), e lo sono anche `npm run site:build` e `npx wrangler --version`. Gli script saltati sono quelli di `esbuild` e `workerd` nel server e di `fsevents` (solo macOS). Resta da vedere su Windows con `tauri build`: lo verifica la prova A.
+## Già verificato
+- 5/12/2026: `npm ci --ignore-scripts` (radice e `server/`) seguito da `npm run check` è verde (809 test), e lo sono anche `npm run site:build` e `npx wrangler --version`. Gli script saltati sono quelli di `esbuild` e `workerd` nel server e di `fsevents` (solo macOS).
+- Prova A riuscita sul branch `claude/prova-firma` (esecuzione «Installer desktop» n. 4, dopo il merge del task 5): tutti i job verdi, compreso `tauri build` su Windows con `npm ci --ignore-scripts`; pubblicazione saltata; negli artifact installer, `.sig` e `latest.json`; nessuna release.
+- Passi di Niko 0, T, 1, 2, 4, 5 e 6 fatti: environment `firma-prova` e `firma-rilascio`, chiave privata fuori dal progetto e nel gestore di password, segreti di repository cancellati. Mancano la prova B e la pulizia (passi 7 e 8).
 
 ## Task
 
@@ -82,7 +84,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Verifica: test prima rossi, poi verdi; `npm run check` verde; CI della PR verde. Poi, con la PR aperta, **passi di Niko 0, T, 1, 2 e prova A (passo 3)**, con l'esito atteso nella «Prova manuale» della spec: in particolare la compilazione verde e `VITE_CREW_API_URL` impostata nell'intestazione del passo di compilazione. Se la prova A fallisce, si corregge nella stessa PR e si ripete. Poi **passi di Niko 4, 5 e 6** (environment `firma-rilascio`, chiave fuori dal progetto, segreti di repository cancellati). Merge di Niko solo dopo la prova A riuscita e i passi 4–6.
   - Dipende da: 1, 2, 3, 4.
 
-- [ ] **6 · Documenti del rilascio**
+- [x] **6 · Documenti del rilascio**
   - Obiettivo: documentazione allineata al workflow nuovo, prima della prova B.
   - File:
     - `docs/rilascio.md`: segreti negli environment, Tag ruleset, avvio a mano solo prova, dove sta la chiave e come reinserirla; la sezione «Approvare la firma» c'è già. Il passo del tag diventa: l'agente prepara versione, PR e controlli, poi **si ferma** e indica a Niko i due comandi esatti da lanciare sul suo PC, `git tag vX.Y.Z` da `main` aggiornato (`git checkout main` e `git pull` prima) e `git push origin vX.Y.Z`, con la versione già scritta;
@@ -98,6 +100,7 @@ I passi di Niko su GitHub sono numerati come nella spec (sezione «Cosa deve far
   - Prima di iniziare: **passi di Niko 7 e 8**, cioè prova B da `main` riuscita, poi cancellazione di `firma-prova` e della chiave di prova. Se Niko non conferma la prova B riuscita, fermarsi.
   - Obiettivo: spuntare la casella «Correzione sulla chiave di firma» della Fase 9 in `docs/plans/setup-workflow.md` (passo di Niko 9, fatto con questa PR, che Niko unisce), così `/rilascio` può ripartire.
   - File: `docs/plans/setup-workflow.md`, `docs/plans/backlog.md` (la voce «Correzioni di sicurezza in sospeso» resta, perché gli advisory sono più di uno).
+  - Togliere da `docs/rilascio.md` la prova con `firma-prova` (environment cancellato nel passo 8): la voce in «Approvare la firma», il punto in «Prova senza pubblicare» e l'environment in «Cosa deve esserci su GitHub».
   - Verifica: `git grep -n "Correzione sulla chiave di firma" -- docs/plans/` trova esattamente una riga, spuntata; `npm run check` verde.
   - Dipende da: 6 unito, prova B riuscita.
 

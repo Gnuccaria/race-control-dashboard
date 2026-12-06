@@ -13,3 +13,4 @@ Le note 0001–0007 sono state scritte dopo le decisioni (Fase 4 del piano di ad
 | [0005](0005-ora-italiana.md) | Orari in ora italiana |
 | [0006](0006-fonti-esterne-con-anteprima.md) | Fonti esterne di vetture e tracciati con anteprima |
 | [0007](0007-aggiornamento-automatico-firmato.md) | Aggiornamento automatico firmato dell'app |
+| [0008](0008-firma-separata-e-approvazione.md) | Firma degli aggiornamenti separata, con approvazione |

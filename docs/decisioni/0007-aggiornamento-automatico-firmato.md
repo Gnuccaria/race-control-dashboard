@@ -1,6 +1,6 @@
 # 0007 · Aggiornamento automatico firmato dell'app
 
-Stato: in vigore.
+Stato: in vigore. Dove e quando si usa la chiave di firma lo precisa la [0008](0008-firma-separata-e-approvazione.md).
 
 ## Decisione
 - L'installer per Windows lo compila e lo pubblica GitHub Actions (`.github/workflows/desktop-release.yml`) quando si pubblica un tag `vX.Y.Z` uguale alla versione.
@@ -17,5 +17,5 @@ Stato: in vigore.
 - Certificato di firma di Windows: non adottato; SmartScreen avvisa al primo download, ma gli aggiornamenti automatici funzionano lo stesso.
 
 ## Conseguenze
-- La chiave privata (`TAURI_SIGNING_PRIVATE_KEY` e password, segreti di GitHub) non entra mai nel repository; se si perde, le app installate vanno reinstallate a mano.
-- Procedura in `docs/rilascio.md`. Le azioni del workflow sono fissate all'hash del commit. Correzioni di sicurezza in sospeso: vedi gli advisory privati su GitHub.
+- La chiave privata (`TAURI_SIGNING_PRIVATE_KEY` e password) non entra mai nel repository: sta nell'environment di firma su GitHub e nel gestore di password di Niko (0008). Se si perde, le app installate vanno reinstallate a mano.
+- Procedura in `docs/rilascio.md`. Le azioni del workflow sono fissate all'hash del commit.

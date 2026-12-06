@@ -1,6 +1,7 @@
 # Rilascio dell'app e pubblicazione del server
 
-Si fa **solo su richiesta esplicita di Niko**. Tag, push di tag, migrazioni online e deploy chiedono sempre conferma.
+Si fa **solo su richiesta esplicita di Niko**. Migrazioni online e deploy chiedono sempre conferma.
+I tag di rilascio li crea **sempre Niko dal suo PC**: all'agente creare o pushare un tag è vietato dai permessi (decisione [0008](decisioni/0008-firma-separata-e-approvazione.md)).
 La skill `/rilascio` segue questa procedura e non parte finché nel piano è aperta la correzione sulla chiave di firma.
 
 ## Prima di tutto
@@ -15,22 +16,49 @@ Dalla cartella `server`, in quest'ordine:
 
 ## Rilasciare una nuova versione dell'app desktop
 1. Versione in `package.json` **e** `package-lock.json` (es. `npm version 1.1.0 --no-git-tag-version`, che aggiorna entrambi). `src-tauri/tauri.conf.json` la legge da `package.json`: non si tocca.
-2. Commit della versione, PR verso `main`, merge di Niko.
-3. Da `main` aggiornato, tag uguale alla versione, con la `v` davanti: `git tag v1.1.0`, poi `git push origin v1.1.0`. Un tag diverso dalla versione produce una release sbagliata.
-4. Il tag avvia `.github/workflows/desktop-release.yml` («Installer desktop»): prima esegue la CI completa sullo stesso commit (con `cargo test`); solo se è verde compila l'installer per Windows, lo firma e pubblica la release con `latest.json`. Le app installate si aggiornano al prossimo avvio. Se la CI fallisce non esce nulla: si corregge con una PR, e il tag si rifà dal nuovo commit di `main` (chiedendo conferma).
+2. Commit della versione, PR verso `main`, controlli verdi. Qui l'agente **si ferma** e indica a Niko i comandi da lanciare sul suo PC, con la versione già scritta.
+3. Niko unisce la PR, poi dal suo PC, nella cartella del progetto:
+   - `git checkout main` e `git pull`, per avere `main` aggiornato;
+   - `git tag v1.1.0`: tag uguale alla versione, con la `v` davanti;
+   - `git push origin v1.1.0`.
+4. Il tag avvia `.github/workflows/desktop-release.yml` («Installer desktop»):
+   1. la CI completa sullo stesso commit (con `cargo test`); se non è verde non parte nient'altro;
+   2. **controlli**: tag uguale alla versione di `package.json` e commit del tag su `main`, altrimenti si ferma con un messaggio che dice il problema; scrive nel riepilogo dell'esecuzione evento, ref, commit, versione ed environment della firma;
+   3. **compilazione** su Windows, senza nessun segreto: produce l'installer non firmato;
+   4. **firma**: aspetta l'approvazione di Niko (vedi «Approvare la firma»), poi firma l'installer, controlla la firma con la chiave pubblica delle app e prepara `latest.json`;
+   5. **pubblicazione**: crea la release `vX.Y.Z` con installer, `.sig` e `latest.json`. Le app installate si aggiornano al prossimo avvio.
+5. Se qualcosa fallisce prima della pubblicazione non esce nulla:
+   - un errore nel codice si corregge con una PR, poi Niko rifà il tag dal nuovo commit di `main`;
+   - un'approvazione scaduta, rifiutata per sbaglio o artifact scaduti (oltre 7 giorni): «Re-run all jobs» dalla pagina dell'esecuzione, che ricompila. Il tag non si sposta.
 
 ## Approvare la firma
-Vale dal workflow con la firma separata (`docs/specs/firma-rilascio.md`): il job di firma parte solo dopo l'approvazione di Niko (Actions → l'esecuzione → «Review deployments»).
+Il job di firma parte solo dopo l'approvazione di Niko (Actions → l'esecuzione → «Review deployments»). Senza approvazione non si firma e non si pubblica nulla; dopo 30 giorni GitHub chiude l'attesa da solo.
 
 Prima di cliccare **Approve**, controllare nella pagina dell'esecuzione e nel suo riepilogo:
 - **Rilascio:** evento `push` e ref uguale al tag `vX.Y.Z` appena creato, con la versione del rilascio; environment `firma-rilascio`.
 - **Prova da `main`:** evento `workflow_dispatch` e ref `main`; environment `firma-rilascio`.
+- **Prova da un branch `claude/*`** (solo finché esiste l'environment `firma-prova`): evento `workflow_dispatch` e ref uguale al branch della prova; environment `firma-prova`.
 
-Se l'esecuzione parte da altro (un altro tag, un branch, un evento inatteso, un'esecuzione che Niko non ha avviato), **Reject**.
+Se l'esecuzione parte da altro (un altro tag, un altro branch, un evento inatteso, un'esecuzione che Niko non ha avviato), **Reject**.
+
+## Prova senza pubblicare
+Actions → «Installer desktop» → Run workflow. L'avvio a mano fa **solo la prova**: CI, controlli, compilazione, firma e controllo della firma, e nessuna release. Installer firmato, `.sig` e `latest.json` restano come artifact dell'esecuzione per 7 giorni.
+- Da `main` usa l'environment `firma-rilascio` e la chiave vera: la firma si controlla con la chiave pubblica di `src-tauri/tauri.conf.json`.
+- Da un branch `claude/*` usa l'environment `firma-prova`, con una chiave di prova, finché esiste. Da altri branch il job di firma non parte.
 
 ## Cosa deve esserci su GitHub
-Settings → Secrets and variables → Actions:
-- **Secrets**: `TAURI_SIGNING_PRIVATE_KEY` (chiave privata di firma degli aggiornamenti) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-- **Variables**: `VITE_CREW_API_URL` (indirizzo del server su Cloudflare). Senza, la build si ferma apposta.
+Settings → Environments:
+- **`firma-rilascio`**: approvazione obbligatoria di Niko, «Prevent self-review» spento, «Allow administrators to bypass configured protection rules» spento; tag `v*` e branch `main`. Secrets: `TAURI_SIGNING_PRIVATE_KEY` (contenuto del file della chiave privata) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- **`firma-prova`** (solo per le prove, finché serve): approvazione obbligatoria di Niko; branch `claude/*`. Secrets della chiave di prova con gli stessi nomi e la variabile `TAURI_SIGNING_PUBLIC_KEY`, la chiave pubblica di prova.
 
-La chiave privata non entra mai nel repository né nel contesto dell'agente. Se si perde, le app già installate non accettano più aggiornamenti e vanno reinstallate a mano. La chiave pubblica sta in `plugins.updater.pubkey` di `src-tauri/tauri.conf.json`.
+Settings → Rules → Rulesets: **`Tag di rilascio`**, attivo sui tag `v*`, con creazione, modifica e cancellazione riservate agli amministratori del repository.
+
+Settings → Secrets and variables → Actions:
+- **Variables**: `VITE_CREW_API_URL` (indirizzo del server su Cloudflare). Senza, la build si ferma apposta.
+- **Secrets** a livello di repository: nessuno per la firma. La chiave sta solo nell'environment `firma-rilascio`.
+
+## La chiave di firma
+- La chiave privata e la sua password stanno nel gestore di password di Niko, fuori dal progetto e fuori da GitHub, e nell'environment `firma-rilascio`. Non entrano mai nel repository né nel contesto dell'agente.
+- Per reinserirle o aggiornarle: environment `firma-rilascio` → il segreto → «Update», con il contenuto preso dal gestore di password.
+- Se si perde, le app già installate non accettano più aggiornamenti e vanno reinstallate a mano.
+- La chiave pubblica sta in `plugins.updater.pubkey` di `src-tauri/tauri.conf.json` e non cambia.
