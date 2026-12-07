@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { checkDiscordMembership, clearVerifiedMembershipsForTests } from '../src/auth/discordMembership';
 import { clearMemberRolesForTests, lookupGuildMember } from '../src/discord/guildMemberLookup';
+import { checkTokenApplication } from '../src/discord/tokenApplication';
 import { clearSiteMembersForTests } from '../src/siteAuth/siteDiscordAuth';
 import { createTestEnv, readError } from './support/testApp';
 
@@ -14,11 +15,14 @@ const SETTINGS = { applicationId: 'app-1', guildId: 'guild-1' };
  *   token-foreign  → token di un'altra applicazione
  *   token-outsider → della nostra applicazione, ma l'utente non è nel server della lega
  *   token-down     → Discord risponde con un errore (520)
+ *   token-garbled  → /oauth2/@me risponde 200 con un corpo illeggibile
+ *   token-flaky    → /oauth2/@me risponde 503 la prima volta, poi come token-member
  *   token-member   → membro con il ruolo Organizzazione
  * Il token del sito vale per l'applicazione site-app-1: per ogni token "token-…" esiste anche "site-…".
  */
 function fakeDiscord() {
   const calls: string[] = [];
+  let flakyFailures = 0;
   const discordFetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = String(input).replace('https://discord.com/api/v10', '');
     const token = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '') ?? '';
@@ -29,6 +33,8 @@ function fakeDiscord() {
     if (kind === 'down') return new Response('{}', { status: 520 });
     if (url === '/oauth2/@me') {
       if (kind === 'expired') return new Response('{}', { status: 401 });
+      if (kind === 'garbled') return new Response('<html>errore</html>', { status: 200 });
+      if (kind === 'flaky' && (flakyFailures += 1) === 1) return new Response('{}', { status: 503 });
       return new Response(JSON.stringify({ application: { id: kind === 'foreign' ? 'app-altra' : application }, scopes: ['identify', 'guilds.members.read'], user: USER }), { status: 200 });
     }
     if (url === '/users/@me/guilds/guild-1/member') {
@@ -222,5 +228,48 @@ describe('esiti negativi della verifica in memoria', () => {
     const response = await app.crews('Bearer token-member');
     expect(response.status).toBe(200);
     expect(discord.calls.length).toBeGreaterThan(callsBefore);
+  });
+});
+
+describe('risposte anomale di Discord: mai memorizzate come rifiuti', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    clearVerifiedMembershipsForTests();
+    clearMemberRolesForTests();
+    clearSiteMembersForTests();
+  });
+
+  it('200 con corpo illeggibile da /oauth2/@me: Discord non raggiungibile, non token non valido', async () => {
+    const discord = fakeDiscord();
+    expect(await checkTokenApplication(discord.discordFetch, 'app-1', 'token-garbled')).toBe('unavailable');
+    expect(await lookupGuildMember(discord.discordFetch, SETTINGS, 'token-garbled')).toEqual({ status: 'unavailable' });
+    const callsAfterFirst = discord.calls.length;
+    // Non resta in memoria: la richiesta dopo interroga di nuovo Discord.
+    expect(await lookupGuildMember(discord.discordFetch, SETTINGS, 'token-garbled')).toEqual({ status: 'unavailable' });
+    expect(discord.calls.length).toBeGreaterThan(callsAfterFirst);
+  });
+
+  it('app e sito: 200 con corpo illeggibile → 503 discord-unavailable', async () => {
+    const app = appWithDiscord(fakeDiscord().discordFetch);
+    const crews = await app.crews('Bearer token-garbled');
+    expect([crews.status, await readError(crews)]).toEqual([503, 'discord-unavailable']);
+    const profile = await app.profile('Bearer site-garbled');
+    expect([profile.status, await readError(profile)]).toEqual([503, 'discord-unavailable']);
+  });
+
+  it('un 503 di Discord sulla verifica del token si ritenta e la verifica riesce', async () => {
+    vi.useFakeTimers();
+    const discord = fakeDiscord();
+    const lookup = lookupGuildMember(discord.discordFetch, SETTINGS, 'token-flaky');
+    // Il ritentativo aspetta 1 s con l'orologio finto: si attende che il timer esista, poi si avanza.
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await lookup).toMatchObject({ status: 'member', user: USER });
+    expect(discord.calls.filter((path) => path === '/oauth2/@me')).toHaveLength(2);
   });
 });
