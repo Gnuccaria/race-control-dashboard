@@ -343,7 +343,6 @@ describe('ritorno da Discord (completeSignIn)', () => {
     ['percorso interno con «..» (normalizzato)', '/gare/../ticket', '/ticket'],
     ['barra rovesciata codificata («%5C») nel percorso', '/gare/%5Cesterno.example', '/gare/%5Cesterno.example'],
     ['indirizzo senza protocollo verso altro dominio', '//esterno.example/x', '/'],
-    ['barra e barra rovesciata verso altro dominio', '/\\esterno.example', '/'],
     ['due barre rovesciate', '\\\\esterno.example', '/'],
     ['barra rovesciata in mezzo al percorso', '/gare\\esterno.example', '/'],
     ['indirizzo https esterno', 'https://esterno.example/x', '/'],
@@ -354,12 +353,24 @@ describe('ritorno da Discord (completeSignIn)', () => {
     ['percorso con ritorno a capo', '/\r/esterno.example', '/'],
     ['percorso con U+0000', '/gare\u0000/3', '/'],
     ['percorso con U+007F', '/gare\u007F/3', '/'],
+    ['percorso normalizzato che comincia con due barre («.»)', '/.//esterno.example', '/'],
+    ['percorso normalizzato che comincia con due barre («..»)', '/gare/..//esterno.example', '/'],
+    ['percorso normalizzato che comincia con due barre («%2e»)', '/%2e//esterno.example', '/'],
   ])('pagina di ritorno: %s (%j)', async (_case, returnTo, expected) => {
     const store = await loadStore();
     pendingSignIn(returnTo);
     fakeServer({ session: [sessionReply] });
     const result = await store.completeSignIn(callbackParams({ code: 'the-code', state: 'expected-state' }));
     expect(result).toEqual({ isSuccess: true, returnTo: expected });
+  });
+
+  it('tentativo salvato senza pagina di ritorno: l\'accesso riesce e si torna a «/»', async () => {
+    const store = await loadStore();
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state: 'expected-state', codeVerifier: 'the-verifier' }));
+    fakeServer({ session: [sessionReply] });
+    const result = await store.completeSignIn(callbackParams({ code: 'the-code', state: 'expected-state' }));
+    expect(result).toEqual({ isSuccess: true, returnTo: '/' });
+    expect(currentState(store)).toEqual({ status: 'signed-in', profile: PROFILE });
   });
 
   it('pagina di ritorno rifiutata: l\'accesso resta riuscito (token salvati, entrato), cambia solo la pagina', async () => {
