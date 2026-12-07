@@ -62,6 +62,7 @@ Le soglie sono pensate per una lega con poche decine di utenti: non devono distu
 9. **Sito**: ticket, proteste e accesso riconoscono `too-many-requests` **dal codice nel corpo** e mostrano lo stesso testo.
    - Un 429 vale «troppi ticket» o «troppe proteste» solo con il codice `too-many-tickets` o `too-many-protests`, non più per il solo stato.
    - Durante il rinnovo automatico dell'accesso, `too-many-requests` non fa uscire l'utente: si comporta come `discord-unavailable` (resta entrato, si riprova più tardi).
+     - Nota (task 2, decisione di Niko): oggi `discord-unavailable` durante il rinnovo mostra l'utente come **uscito** con l'errore, con i token conservati nel browser; `too-many-requests` fa lo stesso. Il comportamento «resta entrato» è rimandato alla voce del backlog «Rinnovo non disponibile durante l'uso» (sezione Test, accesso al sito).
 10. Testo, uguale per app e sito:
     - it: «Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.»
     - en: «Too many requests from this network in a short time: wait a minute and try again.»
