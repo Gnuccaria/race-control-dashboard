@@ -120,6 +120,27 @@ describe('decisione all\'avvio della sessione', () => {
   });
 });
 
+describe('cartella senza package-lock.json', () => {
+  it('npm non parte: errore chiaro e istruzioni per installare a mano', () => {
+    makeFolder('.', { installed: true });
+    mkdirSync(join(root, 'server'));
+    const install = fakeInstall();
+    const { exitCode, stdout } = decideSessionStart({ projectDir: root, install });
+    expect(install.dirs).toEqual([]);
+    expect(exitCode).toBe(0);
+    const lines = JSON.parse(stdout).systemMessage.split('\n');
+    expect(lines[1]).toBe(`Dipendenze server/: ERRORE, ${join(root, 'server')} senza package-lock.json (npm ci non lanciato)`);
+    expect(lines[2]).toMatch(/^Installa a mano:/);
+  });
+
+  it('anche se manca la cartella stessa', () => {
+    makeFolder('.', { installed: true });
+    const install = fakeInstall();
+    expect(JSON.parse(decideSessionStart({ projectDir: root, install }).stdout).systemMessage).toContain('senza package-lock.json');
+    expect(install.dirs).toEqual([]);
+  });
+});
+
 describe('comando di installazione', () => {
   it('npm ci con --ignore-scripts, come nella CI', () => {
     expect(NPM_CI_ARGS).toEqual(['ci', '--ignore-scripts', '--no-audit', '--no-fund']);

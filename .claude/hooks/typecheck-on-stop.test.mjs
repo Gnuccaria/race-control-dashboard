@@ -118,6 +118,8 @@ describe('decisione a fine lavoro', () => {
 });
 
 describe('dipendenze mancanti', () => {
+  // Ogni caso parte senza memoria degli avvisi precedenti.
+  beforeEach(() => rmSync(join(root, 'node_modules', '.cache'), { recursive: true, force: true }));
   afterAll(installFakeDependencies);
 
   it.each([
@@ -145,9 +147,21 @@ describe('dipendenze mancanti', () => {
   it('con stop_hook_active non blocca più e avvisa la persona', () => {
     rmSync(join(root, 'node_modules'), { recursive: true, force: true });
     rmSync(join(root, 'server', 'node_modules'), { recursive: true, force: true });
-    const result = decideStop({ stopHookActive: true, projectDir: root, typecheck: fakeTypecheck(false) });
+    const typecheck = fakeTypecheck(false);
+    const result = decideStop({ stopHookActive: true, projectDir: root, typecheck });
+    expect(typecheck.calls).toBe(0);
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe('');
     expect(JSON.parse(result.stdout).systemMessage).toMatch(/^Dipendenze mancanti \(radice, server\/\)/);
+  });
+
+  it('blocca una volta sola finché il codice non cambia (npm ci fallito, per esempio senza rete)', () => {
+    rmSync(join(root, 'node_modules'), { recursive: true, force: true });
+    const typecheck = fakeTypecheck(false);
+    expect(decideStop({ stopHookActive: false, projectDir: root, typecheck }).exitCode).toBe(2);
+    expect(decideStop({ stopHookActive: false, projectDir: root, typecheck })).toEqual({ exitCode: 0, stderr: '', stdout: '' });
+    writeFileSync(join(root, 'c.ts'), 'export const c = 3;\n');
+    expect(decideStop({ stopHookActive: false, projectDir: root, typecheck }).exitCode).toBe(2);
+    expect(typecheck.calls).toBe(0);
   });
 });

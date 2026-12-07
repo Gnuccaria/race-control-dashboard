@@ -123,6 +123,7 @@ describe('installazioni npm nei workflow', () => {
 
 describe('installazioni npm nelle istruzioni per l\'agente', () => {
   // I comandi fra apici inversi di CLAUDE.md; quelli preceduti da «mai» sono divieti, non istruzioni.
+  // Per questo nella riga «Installare» i divieti vanno scritti nella forma «mai `…`».
   const commands = [...readText('../CLAUDE.md').matchAll(/(\bmai\s+)?`([^`\n]+)`/gi)]
     .filter(([, prohibition]) => !prohibition)
     .map(([, , command]) => command);

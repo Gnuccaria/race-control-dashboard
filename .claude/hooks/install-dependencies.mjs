@@ -54,7 +54,8 @@ export function installReason(dir) {
 
 function runNpmCi(dir) {
   const started = performance.now();
-  // Su Windows npm è npm.cmd e va avviato tramite la shell.
+  // Su Windows npm è npm.cmd e va avviato tramite la shell. Lì, allo scadere del timeout, si chiude la shell ma npm può
+  // restare acceso e finire da solo: caso raro (oggi l'installazione dura circa 10 s), segnalato come errore.
   const result = spawnSync('npm', NPM_CI_ARGS, { cwd: dir, encoding: 'utf8', shell: process.platform === 'win32', timeout: NPM_CI_TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 });
   const timedOut = result.error?.code === 'ETIMEDOUT';
   return {
@@ -78,6 +79,12 @@ export function decideSessionStart({ projectDir, install = runNpmCi, folders = P
     const reason = installReason(dir);
     if (!reason) {
       lines.push(`Dipendenze ${label}: già aggiornate`);
+      continue;
+    }
+    // Senza lock npm ci fallirebbe con un messaggio poco chiaro (o ENOENT se manca la cartella): meglio dirlo subito.
+    if (modifiedAt(join(dir, 'package-lock.json')) === null) {
+      failed = true;
+      lines.push(`Dipendenze ${label}: ERRORE, ${dir} senza package-lock.json (npm ci non lanciato)`);
       continue;
     }
     const { ok, output, seconds } = install(dir);
