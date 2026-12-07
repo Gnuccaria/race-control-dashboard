@@ -5,7 +5,7 @@
  */
 
 import { hashToken } from '../discord/discordRateLimit';
-import type { DiscordCheckLimit } from '../http/rateLimit';
+import type { DiscordCheckLimit } from '../http/rateLimitKey';
 import { clearRejectedTokensForTests, lookupGuildMember } from '../discord/guildMemberLookup';
 
 const VERIFIED_MEMBERSHIP_TTL_MS = 5 * 60 * 1000;

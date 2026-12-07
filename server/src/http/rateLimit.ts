@@ -1,6 +1,7 @@
-import type { Env, RateLimiter } from '../env';
+import type { Env } from '../env';
 import { rateLimitedReportResponse } from '../public/rateLimitedReportPage';
 import { tooManyRequestsResponse } from './jsonResponse';
+import { clientKeyOf, isWithinLimit } from './rateLimitKey';
 
 /**
  * Limiti di frequenza per IP, contati dal binding Rate Limiting di Cloudflare (wrangler.jsonc, `ratelimits`).
@@ -31,26 +32,6 @@ export function rateLimitGroupOf(method: string, pathname: string): RateLimitGro
   return GROUP_RULES.find((rule) => rule.method === method && rule.pattern.test(pathname))?.group ?? 'token-routes';
 }
 
-/** Chiave usata quando la richiesta non ha CF-Connecting-IP (fuori da Cloudflare): un unico contatore comune. */
-const SHARED_CLIENT_KEY = 'senza-ip';
-
-/**
- * IP di chi chiama, solo da CF-Connecting-IP, che su Cloudflare scrive la rete di Cloudflare. Le intestazioni che
- * può scrivere il client (X-Forwarded-For, X-Real-IP, True-Client-IP, Forwarded) non si leggono mai.
- */
-export const clientKeyOf = (request: Request): string => request.headers.get('CF-Connecting-IP')?.trim() || SHARED_CLIENT_KEY;
-
-/** true se la richiesta è entro la soglia; anche senza limitatore, o se il limitatore dà errore (con un avviso, senza la chiave). */
-export async function isWithinLimit(limiter: RateLimiter | undefined, key: string, limitName: string): Promise<boolean> {
-  if (!limiter) return true;
-  try {
-    return (await limiter.limit({ key })).success;
-  } catch {
-    console.warn(`Limite di frequenza ${limitName} non disponibile: richiesta lasciata passare`);
-    return true;
-  }
-}
-
 const LIMITER_BY_GROUP = {
   'token-routes': (env: Env) => ({ limiter: env.RATE_LIMIT_TOKEN_ROUTES, name: 'RATE_LIMIT_TOKEN_ROUTES' }),
   'site-sign-in': (env: Env) => ({ limiter: env.RATE_LIMIT_SITE_SIGN_IN, name: 'RATE_LIMIT_SITE_SIGN_IN' }),
@@ -65,11 +46,3 @@ export async function checkRateLimit(request: Request, env: Env): Promise<Respon
   if (await isWithinLimit(limiter, clientKeyOf(request), name)) return null;
   return group === 'race-report' ? rateLimitedReportResponse(request) : tooManyRequestsResponse();
 }
-
-/** Limitatore e chiave del quarto limite, passati a lookupGuildMember da chi verifica il token. */
-export interface DiscordCheckLimit {
-  readonly limiter?: RateLimiter;
-  readonly key: string;
-}
-
-export const discordCheckLimitOf = (request: Request, env: Env): DiscordCheckLimit => ({ limiter: env.RATE_LIMIT_DISCORD_CHECKS, key: clientKeyOf(request) });

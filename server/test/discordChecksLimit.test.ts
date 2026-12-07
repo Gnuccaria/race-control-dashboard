@@ -82,6 +82,51 @@ describe('limite delle verifiche verso Discord', () => {
     expect(limiter.countOf(CLIENT_IP)).toBe(countBefore);
   });
 
+  describe('inizio e rinnovo dell’accesso al sito', () => {
+    /** Discord simulato con lo scambio dei token: il token nuovo è un membro del sito. */
+    function siteAuthApp(discordChecks: RateLimiter) {
+      const discord = fakeDiscord();
+      const discordFetch = ((input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+        String(input).endsWith('/oauth2/token')
+          ? (discord.calls.push('/oauth2/token'), Promise.resolve(new Response(JSON.stringify({ access_token: 'site-nuovo-accesso', refresh_token: 'rinnovo-2', expires_in: 600 }), { status: 200 })))
+          : discord.discordFetch(input, init)) as typeof fetch;
+      const handleRequest = createApp(createDiscordMembershipChecker(discordFetch), discordFetch);
+      const env: Env = { ...createTestEnv(), RATE_LIMIT_DISCORD_CHECKS: discordChecks };
+      const post = (path: string, body: unknown) =>
+        handleRequest(
+          new Request(`https://race-control-api.test${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': CLIENT_IP, Origin: 'https://race-control-api.test' },
+            body: JSON.stringify(body),
+          }),
+          env,
+        );
+      return { discord, post };
+    }
+
+    const SESSION_REQUESTS = [
+      { name: 'rinnovo', path: '/public/discord/refresh', body: { refreshToken: 'rinnovo-1' } },
+      { name: 'inizio', path: '/public/discord/session', body: { code: 'codice', codeVerifier: 'verificatore', redirectUri: 'https://race-control-api.test/accesso/discord' } },
+    ];
+
+    it.each(SESSION_REQUESTS)('$name con le verifiche esaurite → 429 prima di scambiare i token con Discord', async ({ path, body }) => {
+      const { discord, post } = siteAuthApp(createCountingLimiter(0));
+      const response = await post(path, body);
+      expect(response.status).toBe(429);
+      expect(response.headers.get('Retry-After')).toBe('60');
+      expect(await readError(response)).toBe('too-many-requests');
+      expect(discord.calls).toEqual([]);
+    });
+
+    it.each(SESSION_REQUESTS)('$name riuscito consuma una sola verifica', async ({ path, body }) => {
+      const limiter = createCountingLimiter(60);
+      const { discord, post } = siteAuthApp(limiter);
+      expect((await post(path, body)).status).toBe(200);
+      expect(discord.calls).toContain('/oauth2/token');
+      expect(limiter.countOf(CLIENT_IP)).toBe(1);
+    });
+  });
+
   it.each(SIDES)('$side: il rifiuto per limite non si memorizza', async ({ prefix, path, okStatus }) => {
     let allow = false;
     const limiter: RateLimiter = { limit: () => Promise.resolve({ success: allow }) };

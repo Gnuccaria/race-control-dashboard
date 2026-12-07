@@ -2,7 +2,7 @@ import { SITE_DISCORD_CALLBACK_PATH, type SiteAuthErrorCode, type SiteSession, t
 import type { Env } from '../env';
 import { readPlausibleBearerToken } from '../auth/bearerTokenShape';
 import { jsonResponse, RATE_LIMIT_RETRY_AFTER_SECONDS } from '../http/jsonResponse';
-import { type DiscordCheckLimit, discordCheckLimitOf } from '../http/rateLimit';
+import { type DiscordCheckLimit, discordCheckLimitOf, isDiscordCheckAllowed } from '../http/rateLimitKey';
 import { readJsonBody } from '../http/readJsonBody';
 import { describeDiscordFailure, fetchWithDiscordRetry, hashToken } from '../discord/discordRateLimit';
 import { clearRejectedTokensForTests, lookupGuildMember } from '../discord/guildMemberLookup';
@@ -89,7 +89,7 @@ export interface SiteMember {
   readonly roleIds: readonly string[];
 }
 
-async function fetchSiteMemberFromDiscord(discordFetch: DiscordFetch, env: Env, accessToken: string, discordCheckLimit?: DiscordCheckLimit): Promise<SiteMember> {
+async function fetchSiteMemberFromDiscord(discordFetch: DiscordFetch, env: Env, accessToken: string, discordCheckLimit: DiscordCheckLimit): Promise<SiteMember> {
   const lookup = await lookupGuildMember(
     discordFetch,
     { applicationId: env.DISCORD_SITE_APPLICATION_ID, guildId: env.DISCORD_GUILD_ID, botToken: env.DISCORD_BOT_TOKEN, discordCheckLimit },
@@ -115,8 +115,7 @@ async function fetchSiteMemberFromDiscord(discordFetch: DiscordFetch, env: Env, 
  * Profilo e ruoli restano in memoria un minuto per token (chiave: hash del token, mai il token in chiaro), e le
  * richieste contemporanee con lo stesso token aspettano un'unica chiamata a Discord: aprendo una pagina il sito
  * manda insieme più richieste e Discord, interrogato più volte di fila, risponde 429. Se Discord non risponde,
- * per qualche minuto vale l'ultimo dato letto con successo, e così pure se l'IP ha superato il limite delle verifiche
- * verso Discord. Un 401 o un 403 cancellano subito il dato in memoria.
+ * per qualche minuto vale l'ultimo dato letto con successo. Un 401 o un 403 cancellano subito il dato in memoria.
  */
 const SITE_MEMBER_FRESH_MS = 60 * 1000;
 const SITE_MEMBER_STALE_MS = 10 * 60 * 1000;
@@ -127,7 +126,7 @@ const siteMembersInFlight = new Map<string, Promise<SiteMember>>();
  * Profilo e ruoli nel server della lega; 403 se l'account non ne fa parte, 401 se il token non vale più, 429 se l'IP
  * di chi chiama (discordCheckLimit) ha superato il limite delle verifiche verso Discord.
  */
-export async function fetchSiteMember(discordFetch: DiscordFetch, env: Env, accessToken: string, discordCheckLimit?: DiscordCheckLimit): Promise<SiteMember> {
+export async function fetchSiteMember(discordFetch: DiscordFetch, env: Env, accessToken: string, discordCheckLimit: DiscordCheckLimit): Promise<SiteMember> {
   const tokenHash = `${env.DISCORD_GUILD_ID}:${await hashToken(accessToken)}`;
   const cached = siteMembers.get(tokenHash);
   if (cached && Date.now() - cached.fetchedAt < SITE_MEMBER_FRESH_MS) return cached.member;
@@ -141,9 +140,9 @@ export async function fetchSiteMember(discordFetch: DiscordFetch, env: Env, acce
       siteMembers.set(tokenHash, { member, fetchedAt: Date.now() });
       return member;
     } catch (memberError) {
-      const isTemporary = memberError instanceof SiteAuthError && (memberError.code === 'discord-unavailable' || memberError.code === 'too-many-requests');
-      if (isTemporary && cached && Date.now() - cached.fetchedAt < SITE_MEMBER_STALE_MS) return cached.member;
-      if (!isTemporary) siteMembers.delete(tokenHash);
+      const isUnavailable = memberError instanceof SiteAuthError && memberError.code === 'discord-unavailable';
+      if (isUnavailable && cached && Date.now() - cached.fetchedAt < SITE_MEMBER_STALE_MS) return cached.member;
+      if (!isUnavailable) siteMembers.delete(tokenHash);
       throw memberError;
     } finally {
       siteMembersInFlight.delete(tokenHash);
@@ -160,7 +159,7 @@ export function clearSiteMembersForTests() {
   clearRejectedTokensForTests();
 }
 
-export const fetchSiteProfile = async (discordFetch: DiscordFetch, env: Env, accessToken: string, discordCheckLimit?: DiscordCheckLimit): Promise<SiteUserProfile> =>
+export const fetchSiteProfile = async (discordFetch: DiscordFetch, env: Env, accessToken: string, discordCheckLimit: DiscordCheckLimit): Promise<SiteUserProfile> =>
   (await fetchSiteMember(discordFetch, env, accessToken, discordCheckLimit)).profile;
 
 async function revokeToken(discordFetch: DiscordFetch, env: Env, token: string): Promise<void> {
@@ -169,6 +168,17 @@ async function revokeToken(discordFetch: DiscordFetch, env: Env, token: string):
   } catch {
     // Discord non raggiungibile: il token scadrà comunque da solo.
   }
+}
+
+/**
+ * Inizio e rinnovo dell'accesso: la verifica verso Discord si conta prima di scambiare il codice o il token di
+ * rinnovo, così oltre la soglia il sito riceve 429 con i suoi token ancora validi. La verifica del profilo che segue
+ * (toSession) è già contata e non consuma di nuovo il limite.
+ */
+async function claimSessionDiscordCheck(request: Request, env: Env): Promise<DiscordCheckLimit> {
+  const discordCheckLimit = discordCheckLimitOf(request, env);
+  if (!(await isDiscordCheckAllowed(discordCheckLimit))) throw new SiteAuthError(429, 'too-many-requests');
+  return { key: discordCheckLimit.key };
 }
 
 /** Token nuovi → sessione, solo per chi fa parte del server; altrimenti i token si revocano subito. */
@@ -242,20 +252,22 @@ export function createSiteAuthHandlers(discordFetch: DiscordFetch = fetch) {
       handle(async () => {
         const { code, codeVerifier, redirectUri } = await readStringFields(request, ['code', 'codeVerifier', 'redirectUri'] as const);
         if (!isAllowedRedirect(request, redirectUri)) throw new SiteAuthError(400, 'invalid-request');
+        const discordCheckLimit = await claimSessionDiscordCheck(request, env);
         const tokens = await requestTokens(discordFetch, env, {
           grant_type: 'authorization_code',
           code,
           redirect_uri: redirectUri,
           code_verifier: codeVerifier,
         });
-        return jsonResponse(200, await toSession(discordFetch, env, tokens, discordCheckLimitOf(request, env)));
+        return jsonResponse(200, await toSession(discordFetch, env, tokens, discordCheckLimit));
       }),
 
     refreshSession: (request: Request, env: Env) =>
       handle(async () => {
         const { refreshToken } = await readStringFields(request, ['refreshToken'] as const);
+        const discordCheckLimit = await claimSessionDiscordCheck(request, env);
         const tokens = await requestTokens(discordFetch, env, { grant_type: 'refresh_token', refresh_token: refreshToken });
-        return jsonResponse(200, await toSession(discordFetch, env, tokens, discordCheckLimitOf(request, env)));
+        return jsonResponse(200, await toSession(discordFetch, env, tokens, discordCheckLimit));
       }),
 
     getProfile: (request: Request, env: Env) =>

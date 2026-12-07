@@ -207,6 +207,20 @@ describe('chiave del limite', () => {
     expect(limiter.countOf(limiter.keys[0] ?? '')).toBe(SPOOFED_HEADERS.length + 1);
   });
 
+  it('in IPv6 si conta per rete /64, in IPv4 per indirizzo', async () => {
+    const limiter = createCountingLimiter(1200);
+    const env = withLimiters(createTestEnv(), { RATE_LIMIT_TOKEN_ROUTES: limiter });
+    const { handleRequest } = countingApp();
+    const keyFor = async (address: string) => {
+      await handleRequest(buildRequest('GET', '/crews', { 'CF-Connecting-IP': address }), env);
+      return limiter.keys.at(-1);
+    };
+    const sameNetwork = await Promise.all(['2001:db8:1:2::1', '2001:0DB8:0001:0002:ffff:eeee:dddd:cccc', '2001:db8:1:2:0:0:0:abcd'].map(keyFor));
+    expect(new Set(sameNetwork).size).toBe(1);
+    expect(await keyFor('2001:db8:1:3::1')).not.toBe(sameNetwork[0]);
+    expect(await keyFor('198.51.100.1')).not.toBe(await keyFor('198.51.100.2'));
+  });
+
   it('senza CF-Connecting-IP la chiave è quella comune, anche con le altre intestazioni', async () => {
     const limiter = createCountingLimiter(1200);
     const env = withLimiters(createTestEnv(), { RATE_LIMIT_TOKEN_ROUTES: limiter });

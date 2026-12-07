@@ -1,5 +1,5 @@
 import { describeDiscordFailure, fetchWithDiscordRetry, hashToken, MEMBER_READ_RETRY } from './discordRateLimit';
-import { type DiscordCheckLimit, isWithinLimit } from '../http/rateLimit';
+import { type DiscordCheckLimit, isDiscordCheckAllowed } from '../http/rateLimitKey';
 import { checkTokenApplication } from './tokenApplication';
 
 /**
@@ -136,7 +136,7 @@ export async function lookupGuildMember(discordFetch: typeof fetch, settings: Gu
   if (rejected && rejected.expiresAt > Date.now()) return rejected.lookup;
 
   const { discordCheckLimit } = settings;
-  if (discordCheckLimit && !(await isWithinLimit(discordCheckLimit.limiter, discordCheckLimit.key, 'RATE_LIMIT_DISCORD_CHECKS'))) return { status: 'rate-limited' };
+  if (discordCheckLimit && !(await isDiscordCheckAllowed(discordCheckLimit))) return { status: 'rate-limited' };
 
   const lookup = await lookupFromDiscord(discordFetch, settings, accessToken);
   if (lookup.status === 'invalid-token' || lookup.status === 'not-member') {

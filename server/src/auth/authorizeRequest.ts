@@ -1,11 +1,11 @@
 import type { Env } from '../env';
 import { errorResponse, tooManyRequestsResponse } from '../http/jsonResponse';
-import { discordCheckLimitOf } from '../http/rateLimit';
+import { discordCheckLimitOf } from '../http/rateLimitKey';
 import { readPlausibleBearerToken } from './bearerTokenShape';
 import { type AppAccess, checkDiscordMembership, type MembershipCheck } from './discordMembership';
 
 /** Verifica del token dell'app; la richiesta serve a contare le verifiche verso Discord per IP. */
-export type MembershipChecker = (accessToken: string, env: Env, request?: Request) => Promise<MembershipCheck>;
+export type MembershipChecker = (accessToken: string, env: Env, request: Request) => Promise<MembershipCheck>;
 
 /** Verifica verso Discord con i dati di env; fetchFromDiscord è iniettabile per i test (senza, il fetch globale al momento della chiamata). */
 export const createDiscordMembershipChecker =
@@ -20,7 +20,7 @@ export const createDiscordMembershipChecker =
         raceControlRoleId: env.DISCORD_REQUIRED_ROLE_ID,
         stewardsRoleId: env.DISCORD_STEWARDS_ROLE_ID,
         botToken: env.DISCORD_BOT_TOKEN,
-        discordCheckLimit: request ? discordCheckLimitOf(request, env) : undefined,
+        discordCheckLimit: discordCheckLimitOf(request, env),
       },
       fetchFromDiscord,
     );
