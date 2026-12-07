@@ -33,7 +33,7 @@ I task 1 (app) e 2–4 (sito) sono indipendenti. Il task 5 si fa solo dopo il de
   - Verifica: test prima rossi, poi verdi con `cd server && npx vitest run <file>`; `npm run check` verde; in locale (`npm run server:dev`) i `curl -sI` su `/public/races` e sul referto PDF del punto 2 di «Verifica della CSP».
   - Dipende da: niente.
 
-- [ ] **4 · File `_headers` del sito (Report-Only) e controllo di coerenza**
+- [x] **4 · File `_headers` del sito (Report-Only) e controllo di coerenza**
   - Obiettivo: criteri 6–8 e 12 della spec, fase 1.
   - File: nuovo `site/public/_headers` (regola `/*` con le intestazioni del criterio 6 e la CSP del criterio 7, come Report-Only); test nuovo in `server/test/` che legge `../site/public/_headers` e lo confronta con `securityHeaders.ts` (nome dell'intestazione letto da `CSP_HEADER_NAME`, mai scritto per esteso; CSP delle pagine, `nosniff`, `Referrer-Policy`).
   - Verifica: test prima rosso, poi verde; `npm run check` e `npm run site:build` verdi; `site/dist/_headers` presente; in locale (`npm run site:build`, poi `npm run server:dev`) i `curl -sI` su `/`, `/gare/1` e un file di `/assets/…` mostrano le intestazioni. Prova di Niko: «Verifica della CSP → In locale», punti 3–5 (nessun avviso `[Report Only]`).
