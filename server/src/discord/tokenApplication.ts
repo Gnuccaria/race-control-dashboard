@@ -34,8 +34,13 @@ export async function checkTokenApplication(discordFetch: typeof fetch, applicat
     return 'unavailable';
   }
   const info = (await response.json().catch(() => null)) as DiscordAuthorizationInfo | null;
-  const scopes = Array.isArray(info?.scopes) ? (info.scopes as unknown[]) : [];
-  const isOurs = info?.application?.id === applicationId && REQUIRED_TOKEN_SCOPES.every((scope) => scopes.includes(scope));
+  // Corpo illeggibile: un'anomalia di Discord, non un token rifiutato (un rifiuto resterebbe in memoria qualche minuto).
+  if (typeof info !== 'object' || info === null) {
+    console.warn('Discord ha risposto senza dati leggibili su /oauth2/@me');
+    return 'unavailable';
+  }
+  const scopes = Array.isArray(info.scopes) ? (info.scopes as unknown[]) : [];
+  const isOurs = info.application?.id === applicationId && REQUIRED_TOKEN_SCOPES.every((scope) => scopes.includes(scope));
   if (!isOurs) console.warn('Token Discord rifiutato: emesso per un’altra applicazione o senza gli scope richiesti');
   return isOurs ? 'ours' : 'foreign';
 }
