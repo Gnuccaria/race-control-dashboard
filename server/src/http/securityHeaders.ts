@@ -1,6 +1,6 @@
 /**
  * Intestazioni di sicurezza di sito e Worker (spec docs/specs/capability-e-csp.md, criteri 6–12).
- * Le pagine e i file statici le ricevono da site/public/_headers, che deve restare coerente con questi valori;
+ * Le pagine e i file statici le riceveranno da site/public/_headers (task 4), coerente con questi valori;
  * le risposte prodotte dal codice del Worker le ricevono da withSecurityHeaders, all'uscita di createApp.
  */
 
@@ -15,7 +15,7 @@ export const CONTENT_TYPE_OPTIONS = 'nosniff';
 /** Non `no-referrer`: l'embed di YouTube vuole il referrer per funzionare. */
 export const REFERRER_POLICY = 'strict-origin-when-cross-origin';
 
-/** CSP delle pagine del sito (criterio 7), usata in site/public/_headers. */
+/** CSP delle pagine del sito (criterio 7), da riportare in site/public/_headers (task 4). */
 export const PAGE_CSP = [
   "default-src 'self'",
   "script-src 'self'",

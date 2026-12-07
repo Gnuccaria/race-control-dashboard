@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import type { Env } from '../src/env';
 import { CSP_HEADER_NAME, withSecurityHeaders } from '../src/http/securityHeaders';
@@ -23,6 +23,10 @@ function expectCommonHeaders(response: Response) {
 }
 
 describe('intestazioni di sicurezza delle risposte del Worker', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('JSON pubblico: nosniff, Referrer-Policy e CSP del Worker, con le intestazioni di cache invariate', async () => {
     const response = await createTestApp()(getPath('/public/races'), await createSeededEnv());
     expect(response.status).toBe(200);
@@ -68,7 +72,6 @@ describe('intestazioni di sicurezza delle risposte del Worker', () => {
     expect(response.status).toBe(500);
     expectCommonHeaders(response);
     expect(response.headers.get(CSP_HEADER_NAME)).toBe(WORKER_CSP);
-    vi.restoreAllMocks();
   });
 
   it('referto PDF: frame-ancestors self, con ETag, Cache-Control, Content-Disposition e X-Report-Cache invariati', async () => {
@@ -120,6 +123,14 @@ describe('withSecurityHeaders', () => {
     expect(response.headers.get('Location')).toBe('https://race-control-api.test/altrove');
     expectCommonHeaders(response);
     expect(response.headers.get(CSP_HEADER_NAME)).toBe(WORKER_CSP);
+  });
+
+  it('risposta 204 senza corpo: intestazioni aggiunte, Cache-Control invariato', async () => {
+    const response = withSecurityHeaders(request, new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
+    expect(response.status).toBe(204);
+    expectCommonHeaders(response);
+    expect(response.headers.get(CSP_HEADER_NAME)).toBe(WORKER_CSP);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
   });
 
   it('non sostituisce le intestazioni già presenti', async () => {
