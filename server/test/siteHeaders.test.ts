@@ -26,7 +26,10 @@ function parseHeadersFile(text: string): Map<string, Map<string, string>> {
     const separator = rawLine.indexOf(':');
     if (separator < 0) throw new Error(`Riga senza «:»: ${rawLine}`);
     // I nomi delle intestazioni non distinguono maiuscole e minuscole.
-    current.set(rawLine.slice(0, separator).trim().toLowerCase(), rawLine.slice(separator + 1).trim());
+    const name = rawLine.slice(0, separator).trim().toLowerCase();
+    // Cloudflare unirebbe i valori ripetuti con una virgola: per la CSP vorrebbe dire due policy diverse.
+    if (current.has(name)) throw new Error(`Intestazione ripetuta: ${name}`);
+    current.set(name, rawLine.slice(separator + 1).trim());
   }
   return rules;
 }
@@ -60,6 +63,7 @@ describe('intestazioni di pagine e file statici del sito (site/public/_headers)'
     expect(headers?.get('referrer-policy')).toBe(REFERRER_POLICY);
   });
 
+  // Aggiungendo un'intestazione del backlog (es. Strict-Transport-Security) va aggiornato anche questo numero.
   it('nessuna altra intestazione, per non allontanarsi dalla spec', () => {
     expect(readRules().get('/*')?.size).toBe(3);
   });
