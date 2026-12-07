@@ -58,6 +58,11 @@ type RejectedLookup = Extract<GuildMemberLookup, { readonly status: keyof typeof
 /** Rifiuti recenti per applicazione, server e hash del token (mai il token in chiaro). */
 const rejectedTokens = new Map<string, { readonly lookup: RejectedLookup; readonly expiresAt: number }>();
 
+/** Solo per i test: svuota i rifiuti memorizzati (lo fanno anche le altre funzioni clear…ForTests). */
+export function clearRejectedTokensForTests() {
+  rejectedTokens.clear();
+}
+
 /** Solo per i test: svuota ruoli e rifiuti memorizzati. */
 export function clearMemberRolesForTests() {
   memberRoles.clear();

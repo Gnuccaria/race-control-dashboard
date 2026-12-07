@@ -1,10 +1,10 @@
 import { SITE_DISCORD_CALLBACK_PATH, type SiteAuthErrorCode, type SiteSession, type SiteUserProfile } from '../../../shared/siteAuth';
 import type { Env } from '../env';
-import { isPlausibleBearerToken } from '../auth/bearerTokenShape';
+import { readPlausibleBearerToken } from '../auth/bearerTokenShape';
 import { jsonResponse } from '../http/jsonResponse';
 import { readJsonBody } from '../http/readJsonBody';
 import { describeDiscordFailure, fetchWithDiscordRetry, hashToken } from '../discord/discordRateLimit';
-import { lookupGuildMember } from '../discord/guildMemberLookup';
+import { clearRejectedTokensForTests, lookupGuildMember } from '../discord/guildMemberLookup';
 
 /**
  * Accesso con Discord per il sito pubblico. Il server fa da tramite verso Discord (il browser non può chiamare
@@ -143,6 +143,7 @@ export async function fetchSiteMember(discordFetch: DiscordFetch, env: Env, acce
 export function clearSiteMembersForTests() {
   siteMembers.clear();
   siteMembersInFlight.clear();
+  clearRejectedTokensForTests();
 }
 
 export const fetchSiteProfile = async (discordFetch: DiscordFetch, env: Env, accessToken: string): Promise<SiteUserProfile> =>
@@ -193,18 +194,12 @@ function isAllowedRedirect(request: Request, redirectUri: string): boolean {
   return redirect.pathname === SITE_DISCORD_CALLBACK_PATH && redirect.search === '' && allowedOrigins.includes(redirect.origin);
 }
 
-/** Token Bearer della richiesta; null se manca o se la sua forma non può essere di Discord (401 senza chiamare Discord). */
-function readBearerToken(request: Request): string | null {
-  const [scheme, token] = (request.headers.get('Authorization') ?? '').split(' ');
-  return scheme === 'Bearer' && token && isPlausibleBearerToken(token) ? token : null;
-}
-
 /**
  * Per le richieste del sito che richiedono l'accesso (es. i ticket): profilo e ruoli di chi fa parte del server
  * Discord della lega, oppure la risposta di errore già pronta (401 token mancante o scaduto, 403 non membro).
  */
 export async function authorizeSiteMember(discordFetch: DiscordFetch, env: Env, request: Request): Promise<SiteMember | Response> {
-  const accessToken = readBearerToken(request);
+  const accessToken = readPlausibleBearerToken(request);
   if (!accessToken) return siteAuthError(new SiteAuthError(401, 'invalid-grant'));
   try {
     return await fetchSiteMember(discordFetch, env, accessToken);
@@ -251,7 +246,7 @@ export function createSiteAuthHandlers(discordFetch: DiscordFetch = fetch) {
 
     getProfile: (request: Request, env: Env) =>
       handle(async () => {
-        const accessToken = readBearerToken(request);
+        const accessToken = readPlausibleBearerToken(request);
         if (!accessToken) throw new SiteAuthError(401, 'invalid-grant');
         return jsonResponse(200, { profile: await fetchSiteProfile(discordFetch, env, accessToken) });
       }),

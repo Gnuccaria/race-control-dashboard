@@ -73,7 +73,9 @@ describe('token di forma non valida', () => {
     clearSiteMembersForTests();
   });
 
-  it.each(['Bearer !!!', `Bearer ${'a'.repeat(201)}`, 'Bearer abc"def'])('app: %s → 401 not-signed-in senza chiamare Discord', async (authorization) => {
+  const INVALID_AUTHORIZATIONS = ['Bearer !!!', `Bearer ${'a'.repeat(201)}`, 'Bearer abc"def', 'Bearer abc def'];
+
+  it.each(INVALID_AUTHORIZATIONS)('app: %s → 401 not-signed-in senza chiamare Discord', async (authorization) => {
     const discord = fakeDiscord();
     const response = await appWithDiscord(discord.discordFetch).crews(authorization);
     expect(response.status).toBe(401);
@@ -81,7 +83,7 @@ describe('token di forma non valida', () => {
     expect(discord.calls).toEqual([]);
   });
 
-  it.each(['Bearer !!!', `Bearer ${'a'.repeat(201)}`, 'Bearer abc"def'])('sito: %s → 401 invalid-grant senza chiamare Discord', async (authorization) => {
+  it.each(INVALID_AUTHORIZATIONS)('sito: %s → 401 invalid-grant senza chiamare Discord', async (authorization) => {
     const discord = fakeDiscord();
     const response = await appWithDiscord(discord.discordFetch).profile(authorization);
     expect(response.status).toBe(401);
@@ -149,6 +151,26 @@ describe('esiti negativi della verifica in memoria', () => {
     expect(discord.calls).toHaveLength(callsAfterFirst * 2);
   });
 
+  it('il rifiuto vale per il solo server Discord: lo stesso token per un altro server interroga Discord', async () => {
+    const discord = fakeDiscord();
+    await lookupGuildMember(discord.discordFetch, SETTINGS, 'token-expired');
+    const callsAfterFirst = discord.calls.length;
+    await lookupGuildMember(discord.discordFetch, { ...SETTINGS, guildId: 'guild-2' }, 'token-expired');
+    expect(discord.calls).toHaveLength(callsAfterFirst * 2);
+  });
+
+  it.each([
+    ['clearVerifiedMembershipsForTests', clearVerifiedMembershipsForTests],
+    ['clearSiteMembersForTests', clearSiteMembersForTests],
+  ])('svuotata anche da %s', async (_name, clear) => {
+    const discord = fakeDiscord();
+    await lookupGuildMember(discord.discordFetch, SETTINGS, 'token-expired');
+    const callsAfterFirst = discord.calls.length;
+    clear();
+    await lookupGuildMember(discord.discordFetch, SETTINGS, 'token-expired');
+    expect(discord.calls).toHaveLength(callsAfterFirst * 2);
+  });
+
   it('svuotata da clearMemberRolesForTests', async () => {
     const discord = fakeDiscord();
     await lookupGuildMember(discord.discordFetch, SETTINGS, 'token-expired');
@@ -192,9 +214,13 @@ describe('esiti negativi della verifica in memoria', () => {
     }
   });
 
-  it('un token valido non è toccato dalla memoria dei rifiuti', async () => {
+  it('un token valido non è toccato dai rifiuti degli altri token', async () => {
     const discord = fakeDiscord();
-    const response = await appWithDiscord(discord.discordFetch).crews('Bearer token-member');
+    const app = appWithDiscord(discord.discordFetch);
+    for (const token of ['token-expired', 'token-foreign', 'token-outsider']) await app.crews(`Bearer ${token}`);
+    const callsBefore = discord.calls.length;
+    const response = await app.crews('Bearer token-member');
     expect(response.status).toBe(200);
+    expect(discord.calls.length).toBeGreaterThan(callsBefore);
   });
 });

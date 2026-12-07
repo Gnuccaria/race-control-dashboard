@@ -1,6 +1,6 @@
 import type { Env } from '../env';
 import { errorResponse } from '../http/jsonResponse';
-import { isPlausibleBearerToken } from './bearerTokenShape';
+import { readPlausibleBearerToken } from './bearerTokenShape';
 import { type AppAccess, checkDiscordMembership, type MembershipCheck } from './discordMembership';
 
 export type MembershipChecker = (accessToken: string, env: Env) => Promise<MembershipCheck>;
@@ -29,13 +29,6 @@ export interface AuthorizedUser {
   readonly discordUserId: string;
 }
 
-/** Token Bearer della richiesta; null se manca o se la sua forma non può essere di Discord (401 senza chiamare Discord). */
-function readBearerToken(request: Request): string | null {
-  const authorizationHeader = request.headers.get('Authorization') ?? '';
-  const [scheme, token] = authorizationHeader.split(' ');
-  return scheme === 'Bearer' && token && isPlausibleBearerToken(token) ? token : null;
-}
-
 /**
  * Primo controllo di ogni richiesta dell'app: utente Discord autenticato con il ruolo richiesto dall'endpoint.
  * Restituisce l'utente oppure la risposta di errore già pronta.
@@ -46,7 +39,7 @@ export async function authorizeRequest(
   checkMembership: MembershipChecker,
   requiredAccess: RequiredAccess = 'organization',
 ): Promise<AuthorizedUser | Response> {
-  const accessToken = readBearerToken(request);
+  const accessToken = readPlausibleBearerToken(request);
   if (!accessToken) return errorResponse(401, 'not-signed-in');
 
   const membership = await checkMembership(accessToken, env);
