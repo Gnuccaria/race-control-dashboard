@@ -17,9 +17,12 @@ export const REPORT_LAYOUT_VERSION = 1;
 
 type StableValue = string | number | boolean | null | readonly StableValue[] | { readonly [key: string]: StableValue };
 
+/** Confronto per unità di codice, indipendente dalla lingua e dalla collazione dell'ambiente. */
+const compareCodeUnits = (first: string, second: string) => (first < second ? -1 : first > second ? 1 : 0);
+
 /** Elenco in un ordine che non dipende dall'ordine di inserimento (per Map e Set). */
 const sortedList = (values: StableValue[]): StableValue[] =>
-  values.sort((first, second) => JSON.stringify(first).localeCompare(JSON.stringify(second)));
+  values.sort((first, second) => compareCodeUnits(JSON.stringify(first), JSON.stringify(second)));
 
 /** Rende confrontabile un valore: chiavi degli oggetti in ordine, Map e Set come elenchi ordinati, funzioni tolte. */
 function toStableValue(value: unknown): StableValue | undefined {
@@ -58,13 +61,16 @@ export function matchesIfNoneMatch(header: string | null, fingerprint: string): 
   return header.split(',').some((rawValue) => rawValue.trim().replace(/^W\//, '') === `"${fingerprint}"`);
 }
 
+/** Solo il tipo dell'errore nei log, senza messaggio né nome del file. */
+const errorName = (error: unknown) => (error instanceof Error ? error.name : typeof error);
+
 /** PDF già salvato, oppure null se manca o se R2 non risponde (la cache non impedisce mai di leggere il referto). */
 export async function readCachedReport(bucket: ReportBucket | undefined, key: string): Promise<ReadableStream | null> {
   if (!bucket) return null;
   try {
     return (await bucket.get(key))?.body ?? null;
-  } catch {
-    console.warn('Cache dei referti non disponibile in lettura: referto generato al momento');
+  } catch (readError) {
+    console.warn(`Cache dei referti non disponibile in lettura (${errorName(readError)}): referto generato al momento`);
     return null;
   }
 }
@@ -74,7 +80,7 @@ export async function storeCachedReport(bucket: ReportBucket | undefined, key: s
   if (!bucket) return;
   try {
     await bucket.put(key, pdfBytes, { httpMetadata: { contentType: 'application/pdf' } });
-  } catch {
-    console.warn('Cache dei referti non disponibile in scrittura: referto servito senza salvarlo');
+  } catch (writeError) {
+    console.warn(`Cache dei referti non disponibile in scrittura (${errorName(writeError)}): referto servito senza salvarlo`);
   }
 }

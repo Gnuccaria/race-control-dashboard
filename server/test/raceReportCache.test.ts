@@ -7,6 +7,12 @@ import { matchesIfNoneMatch, raceReportFingerprint, REPORT_LAYOUT_VERSION } from
 import { renderRaceReportPdf } from '../src/reports/raceReportPdf';
 import { createTestApp, createTestEnv, crewDetails, getPath, REQUIRED_DETAILS, sendJson, withSchedule } from './support/testApp';
 
+// Generazione del PDF osservata: chiama sempre quella vera, ma conta le chiamate (il 304 non deve generare il PDF).
+vi.mock('../src/reports/raceReportPdf', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/reports/raceReportPdf')>();
+  return { ...original, renderRaceReportPdf: vi.fn(original.renderRaceReportPdf) };
+});
+
 /** Bucket R2 in memoria per i referti, con il conto delle letture e delle scritture. */
 function memoryReportBucket() {
   const objects = new Map<string, Uint8Array>();
@@ -96,12 +102,15 @@ describe('cache del referto PDF (R2 ed ETag)', () => {
   it('If-None-Match con l’impronta → 304 con lo stesso ETag, senza leggere R2', async () => {
     const etag = (await handleRequest(getPath(reportPath()), env)).headers.get('ETag') ?? '';
     const readsBefore = reports.calls.get;
+    vi.mocked(renderRaceReportPdf).mockClear();
     for (const value of [etag, `W/${etag}`, `"altro", ${etag}`, `W/"altro", W/${etag}`]) {
       const response = await handleRequest(withIfNoneMatch(reportPath(), value), env);
       expect([value, response.status, response.headers.get('ETag'), response.headers.get('Cache-Control')]).toEqual([value, 304, etag, 'public, no-cache']);
       expect(await response.text()).toBe('');
     }
+    // Né letture da R2 né generazione del PDF.
     expect(reports.calls.get).toBe(readsBefore);
+    expect(renderRaceReportPdf).not.toHaveBeenCalled();
     // Un'impronta diversa non basta.
     expect((await handleRequest(withIfNoneMatch(reportPath(), '"altro"'), env)).status).toBe(200);
   });
@@ -173,7 +182,11 @@ describe('cache del referto PDF (R2 ed ETag)', () => {
     // Solo la scrittura in errore.
     const readable = memoryReportBucket();
     env = { ...env, RACE_REPORTS: { get: readable.bucket.get, put: () => Promise.reject(new Error('R2 pieno')) } };
-    expect((await handleRequest(getPath(reportPath()), env)).status).toBe(200);
+    warn.mockClear();
+    const writeFailed = await handleRequest(getPath(reportPath()), env);
+    expect([writeFailed.status, writeFailed.headers.get('X-Report-Cache')]).toEqual([200, 'miss']);
+    expect((await PDFDocument.load(await pdfBytesOf(writeFailed))).getPageCount()).toBe(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('scrittura'));
   });
 
   it('gara inesistente → 404 come oggi, senza toccare R2', async () => {
