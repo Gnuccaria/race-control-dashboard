@@ -239,6 +239,7 @@ Prime funzionalità: le correzioni di sicurezza registrate negli advisory privat
 - [x] Correzione sulla chiave di firma (advisory privato)
 - [x] Controllo di returnTo nella pagina di ritorno del sito (advisory privato): spec `docs/specs/return-to-sicuro.md`, piano `docs/plans/return-to-sicuro.md`
 - [x] Limiti di frequenza e cache del referto (advisory privati): spec `docs/specs/protezione-sovraccarico.md`, piano `docs/plans/protezione-sovraccarico.md`
+- [ ] Capability HTTP ristretta e intestazioni di sicurezza del sito (advisory privato): spec `docs/specs/capability-e-csp.md`, piano `docs/plans/capability-e-csp.md`
 - [ ] Da qui in poi un branch per funzionalità, creato da `main` aggiornato
 - [ ] Scegliere una funzionalità piccola dal backlog (es. una parte del briefing pre-gara)
 - [ ] Spec con intervista in `docs/specs/`, piano in `docs/plans/`, task con TDD, revisione con il subagent, commit per task, PR verso `main`
