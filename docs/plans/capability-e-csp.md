@@ -8,7 +8,7 @@ I task 1 (app) e 2–4 (sito) sono indipendenti. Il task 5 si fa solo dopo il de
 
 ## Task
 
-- [ ] **1 · Capability HTTP limitata all'indirizzo esatto del server, con controllo in build**
+- [x] **1 · Capability HTTP limitata all'indirizzo esatto del server, con controllo in build**
   - Obiettivo: criteri 1–5 della spec.
   - File:
     - `src-tauri/capabilities/default.json`: `https://*.workers.dev/*` → `https://race-control-api.race-control-dashboard.workers.dev/*`; `description` aggiornata;

@@ -54,7 +54,7 @@ Settings → Environments:
 Settings → Rules → Rulesets: **`Tag di rilascio`**, attivo sui tag `v*`, con creazione, modifica e cancellazione riservate agli amministratori del repository.
 
 Settings → Secrets and variables → Actions:
-- **Variables**: `VITE_CREW_API_URL` (indirizzo del server su Cloudflare). Senza, la build si ferma apposta.
+- **Variables**: `VITE_CREW_API_URL` (indirizzo del server su Cloudflare). Senza, la build si ferma apposta. Deve avere la stessa origine (schema, host e porta) dell'indirizzo del server in `src-tauri/capabilities/default.json`, altrimenti la compilazione dell'installer si ferma prima della firma. Cambiare l'indirizzo del server richiede quindi una PR su `default.json` **e** l'aggiornamento di questa variabile.
 - **Secrets** a livello di repository: nessuno per la firma. La chiave sta solo nell'environment `firma-rilascio`.
 
 ## La chiave di firma
