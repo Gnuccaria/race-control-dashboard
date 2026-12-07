@@ -40,7 +40,7 @@ describe('configurazione del server locale (wrangler.local.jsonc)', () => {
   it('non ha Workers AI né binding remoti: R2 solo simulato in locale', () => {
     expect(local.ai).toBeUndefined();
     expect([...local.d1_databases, ...local.r2_buckets].some((binding) => binding.remote === true)).toBe(false);
-    expect(local.r2_buckets.map((bucket) => bucket.binding)).toEqual(['PROTEST_VIDEOS']);
+    expect(local.r2_buckets.map((bucket) => bucket.binding)).toEqual(['PROTEST_VIDEOS', 'RACE_REPORTS']);
   });
 
   it('ha le stesse variabili della produzione, ma senza gli ID del server Discord e dei ruoli veri', () => {
