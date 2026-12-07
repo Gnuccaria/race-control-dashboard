@@ -80,18 +80,21 @@ async function refresh(tokens: StoredTokens) {
   if (refreshed.isSuccess) saveSession(refreshed.value);
   else if (refreshed.errorCode === 'invalid-grant' || refreshed.errorCode === 'invalid-request') forgetSession();
   else if (refreshed.errorCode === 'not-guild-member') forgetSession('not-guild-member');
-  // Discord o server non disponibili: i token restano, si riprova alla prossima apertura.
+  // Discord o server non disponibili, o troppe richieste dalla rete: i token restano, si riprova alla prossima apertura.
   else setState({ status: 'signed-out', errorCode: refreshed.errorCode });
 }
 
 /** Attese prima di riprovare se Discord o il server non rispondono per un momento (es. troppe richieste di fila). */
 const RESTORE_RETRY_DELAYS_MS = [1500, 4000];
 
-/** Profilo all'apertura: un errore passeggero non deve far sembrare uscito chi ha ancora i token validi. */
+/**
+ * Profilo all'apertura: un errore passeggero non deve far sembrare uscito chi ha ancora i token validi.
+ * Con too-many-requests non si riprova: il limite dura un minuto, e altri tentativi aggiungerebbero solo richieste.
+ */
 async function fetchProfileWithRetry(accessToken: string): ReturnType<typeof fetchSiteProfile> {
   let profile = await fetchSiteProfile(accessToken);
   for (const delayMs of RESTORE_RETRY_DELAYS_MS) {
-    if (profile.isSuccess || profile.errorCode === 'invalid-grant' || profile.errorCode === 'not-guild-member') break;
+    if (profile.isSuccess || profile.errorCode === 'invalid-grant' || profile.errorCode === 'not-guild-member' || profile.errorCode === 'too-many-requests') break;
     await new Promise((resolve) => setTimeout(resolve, delayMs));
     profile = await fetchSiteProfile(accessToken);
   }

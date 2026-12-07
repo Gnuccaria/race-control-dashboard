@@ -4,7 +4,7 @@ import { InlineAlert } from '@/components/feedback/InlineAlert/InlineAlert';
 import { ToolPageHeader } from '@/components/layout/ToolPageHeader/ToolPageHeader';
 import { DiscordSignInButton } from '@/components/ui/DiscordSignInButton/DiscordSignInButton';
 import { useI18n } from '@/i18n/useI18n';
-import { fetchMyTicketCrew } from '../api/disconnectionTickets';
+import { crewLoadProblemOf, fetchMyTicketCrew } from '../api/disconnectionTickets';
 import { endExpiredSiteSession, getFreshSiteAccessToken, signInWithDiscord, useSiteAuth } from '../auth/siteAuthStore';
 import { DisconnectionTicketForm, type TicketCrewState } from '../components/DisconnectionTicketForm/DisconnectionTicketForm';
 import { MyTicketList } from '../components/MyTicketList/MyTicketList';
@@ -40,18 +40,7 @@ export function Component() {
         return;
       }
       if (result.isSuccess) setCrewState({ status: 'ready', crew: result.value });
-      else {
-        const { problem } = result;
-        setCrewState({
-          status: 'problem',
-          problem: problem === 'no-crew-role' || problem === 'multiple-crew-roles' || problem === 'crew-not-found' || problem === 'bot-unavailable'
-            ? problem
-            : // 404: il server online non conosce ancora questa richiesta (non è stato ripubblicato).
-              problem === 'not-found'
-              ? 'server-outdated'
-              : 'unavailable',
-        });
-      }
+      else setCrewState({ status: 'problem', problem: crewLoadProblemOf(result.problem) });
     })();
     return () => {
       isCurrent = false;

@@ -26,7 +26,7 @@ Ordine: 1 e 2 sono indipendenti; 3 usa il codice d'errore del task 2; 4 viene do
   - **Test esistente cambiato per decisione di Niko**: in `server/test/guildMemberLookup.test.ts` l'asserzione `not-member` con il token `access-1` è spostata in fondo al suo test, perché il rifiuto in memoria coprirebbe i due casi `unavailable` successivi con lo stesso token. Asserzioni e Discord finto invariati.
   - Dipende da: niente.
 
-- [ ] **2 · Codice `too-many-requests` nell'app e nel sito**
+- [x] **2 · Codice `too-many-requests` nell'app e nel sito**
   - Obiettivo: criteri 7–10. App e sito mostrano il nuovo testo per `too-many-requests`. Il sito legge «troppi ticket» e «troppe proteste» dal codice, non dal solo 429.
   - File:
     - `server/src/http/jsonResponse.ts`: `too-many-requests` in `ApiErrorCode`;

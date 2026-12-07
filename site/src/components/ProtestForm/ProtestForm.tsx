@@ -11,6 +11,7 @@ import { ProgressBar } from '@/components/ui/ProgressBar/ProgressBar';
 import { Textarea } from '@/components/ui/Textarea/Textarea';
 import { CrewMultiPicker } from '@/features/race-results/penalties/components/CrewMultiPicker/CrewMultiPicker';
 import { useI18n } from '@/i18n/useI18n';
+import type { CrewLoadProblem } from '../../api/disconnectionTickets';
 import { type ProtestFormData, type ProtestRequestProblem, submitProtest, uploadProtestVideo, type VideoUploadProblem } from '../../api/protests';
 import { endExpiredSiteSession, getFreshSiteAccessToken } from '../../auth/siteAuthStore';
 import { digitsOnly } from '../DisconnectionTicketForm/disconnectionTicketValues';
@@ -22,7 +23,7 @@ import { VideoDropzone } from './VideoDropzone';
 export type ProtestFormState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly data: ProtestFormData }
-  | { readonly status: 'problem'; readonly problem: 'no-crew-role' | 'multiple-crew-roles' | 'crew-not-found' | 'bot-unavailable' | 'server-outdated' | 'unavailable' };
+  | { readonly status: 'problem'; readonly problem: CrewLoadProblem };
 
 interface ProtestFormProps {
   readonly formState: ProtestFormState;

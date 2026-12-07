@@ -1,0 +1,47 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { crewLoadProblemOf } from './disconnectionTickets';
+import { fetchMyProtests, type ProtestRequestProblem } from './protests';
+
+/** Risposta unica del server finto a ogni richiesta. */
+function replyWith(status: number, body: unknown) {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(body === undefined ? '' : JSON.stringify(body), { status }))));
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('proteste del sito: risposte 429', () => {
+  it('troppe richieste dalla rete (too-many-requests) → problema too-many-requests', async () => {
+    replyWith(429, { error: { code: 'too-many-requests' } });
+    expect(await fetchMyProtests('token')).toEqual({ isSuccess: false, problem: 'too-many-requests' });
+  });
+
+  it('troppe proteste in 24 ore (too-many-protests) → come oggi', async () => {
+    replyWith(429, { error: { code: 'too-many-protests' } });
+    expect(await fetchMyProtests('token')).toEqual({ isSuccess: false, problem: 'too-many-protests' });
+  });
+
+  it('429 senza codice → unavailable, non «troppe proteste»', async () => {
+    replyWith(429, undefined);
+    expect(await fetchMyProtests('token')).toEqual({ isSuccess: false, problem: 'unavailable' });
+  });
+
+  it('429 con un codice sconosciuto → unavailable', async () => {
+    replyWith(429, { error: { code: 'altro' } });
+    expect(await fetchMyProtests('token')).toEqual({ isSuccess: false, problem: 'unavailable' });
+  });
+});
+
+describe('lettura del modulo delle proteste: problema mostrato', () => {
+  it.each([
+    ['too-many-requests', 'too-many-requests'],
+    ['no-crew-role', 'no-crew-role'],
+    ['bot-unavailable', 'bot-unavailable'],
+    ['not-found', 'server-outdated'],
+    ['too-many-protests', 'unavailable'],
+    ['unavailable', 'unavailable'],
+  ] as const satisfies readonly (readonly [ProtestRequestProblem, string])[])('%s → %s', (problem, expected) => {
+    expect(crewLoadProblemOf(problem)).toBe(expected);
+  });
+});

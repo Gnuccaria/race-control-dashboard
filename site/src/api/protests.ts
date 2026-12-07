@@ -2,13 +2,14 @@ import type { TicketCrewOption, TicketCrewProblem } from '@shared/disconnectionT
 import type { ProtestCrew, ProtestDraftIssues, ProtestRaceOption, SiteProtest } from '@shared/protestRules';
 import { API_BASE_URL } from './publicRaces';
 
-/** Motivi per cui una richiesta sulle proteste non va: accesso, equipaggio, dati, limite, video, rete. */
+/** Motivi per cui una richiesta sulle proteste non va: accesso, equipaggio, dati, limiti, video, rete. */
 export type ProtestRequestProblem =
   | 'signed-out'
   | 'not-guild-member'
   | TicketCrewProblem
   | 'invalid'
   | 'too-many-protests'
+  | 'too-many-requests'
   | 'not-found'
   | 'already-added'
   | 'expired'
@@ -70,11 +71,14 @@ async function requestProtests<Value>(accessToken: string, path: string, init: R
   if (response.ok && body) return { isSuccess: true, value: read(body) };
   const code = body?.error?.code ?? '';
   if (CREW_PROBLEMS.includes(code)) return { isSuccess: false, problem: code as TicketCrewProblem };
+  // Troppe richieste dalla stessa rete: vale per qualsiasi rotta del sito con l'accesso.
+  if (code === 'too-many-requests') return { isSuccess: false, problem: 'too-many-requests' };
+  // «Troppe proteste» solo con il suo codice: un 429 senza codice non dice quale limite è stato superato.
+  if (code === 'too-many-protests') return { isSuccess: false, problem: 'too-many-protests' };
   if (response.status === 401) return { isSuccess: false, problem: 'signed-out' };
   if (response.status === 403) return { isSuccess: false, problem: 'not-guild-member' };
   if (response.status === 404) return { isSuccess: false, problem: 'not-found' };
   if (response.status === 409) return { isSuccess: false, problem: code === 'upload-expired' ? 'expired' : 'already-added' };
-  if (response.status === 429) return { isSuccess: false, problem: 'too-many-protests' };
   if (response.status === 422) return { isSuccess: false, problem: 'invalid', ...(body?.error?.details && { issues: body.error.details }) };
   return { isSuccess: false, problem: 'unavailable' };
 }

@@ -8,13 +8,14 @@ import type {
 } from '@shared/disconnectionTicketRules';
 import { API_BASE_URL } from './publicRaces';
 
-/** Motivi per cui una richiesta sui ticket non va: accesso scaduto, non membro, equipaggio, dati, limite, rete. */
+/** Motivi per cui una richiesta sui ticket non va: accesso scaduto, non membro, equipaggio, dati, limiti, rete. */
 export type TicketRequestProblem =
   | 'signed-out'
   | 'not-guild-member'
   | TicketCrewProblem
   | 'invalid'
   | 'too-many-tickets'
+  | 'too-many-requests'
   | 'closed'
   | 'not-found'
   | 'unavailable';
@@ -54,12 +55,26 @@ async function requestTickets<Value>(accessToken: string, path: string, init: Re
   const code = body?.error?.code ?? '';
   if (CREW_PROBLEMS.includes(code)) return { isSuccess: false, problem: code as TicketCrewProblem };
   if (code === 'tickets-closed') return { isSuccess: false, problem: 'closed' };
+  // Troppe richieste dalla stessa rete: vale per qualsiasi rotta del sito con l'accesso.
+  if (code === 'too-many-requests') return { isSuccess: false, problem: 'too-many-requests' };
+  // «Troppi ticket» solo con il suo codice: un 429 senza codice non dice quale limite è stato superato.
+  if (code === 'too-many-tickets') return { isSuccess: false, problem: 'too-many-tickets' };
   if (response.status === 401) return { isSuccess: false, problem: 'signed-out' };
   if (response.status === 403) return { isSuccess: false, problem: 'not-guild-member' };
   if (response.status === 404) return { isSuccess: false, problem: 'not-found' };
-  if (response.status === 429) return { isSuccess: false, problem: 'too-many-tickets' };
   if (response.status === 422) return { isSuccess: false, problem: 'invalid', ...(body?.error?.details && { issues: body.error.details }) };
   return { isSuccess: false, problem: 'unavailable' };
+}
+
+/** Problema mostrato quando non si riesce a leggere l'equipaggio (modulo dei ticket e delle proteste). */
+export type CrewLoadProblem = TicketCrewProblem | 'too-many-requests' | 'server-outdated' | 'unavailable';
+
+/** Traduce il problema della lettura dell'equipaggio (o del modulo delle proteste) in quello da mostrare nel modulo. */
+export function crewLoadProblemOf(problem: string): CrewLoadProblem {
+  if (CREW_PROBLEMS.includes(problem) || problem === 'too-many-requests') return problem as TicketCrewProblem | 'too-many-requests';
+  // 404: il server online non conosce ancora questa richiesta (non è stato ripubblicato).
+  if (problem === 'not-found') return 'server-outdated';
+  return 'unavailable';
 }
 
 /** Il sito accetta i ticket? Pubblico, senza accesso; se il server non risponde si considera aperto (decide il server all'invio). */
