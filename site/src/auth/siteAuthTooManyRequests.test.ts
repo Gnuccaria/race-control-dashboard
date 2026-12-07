@@ -85,6 +85,7 @@ describe('accesso al sito: too-many-requests', () => {
       accessToken = await store.getFreshSiteAccessToken();
     });
     expect(accessToken).toBeNull();
+    expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'too-many-requests' });
     expect(readTokens()).toEqual(tokens(MINUTE));
   });
 
