@@ -13,7 +13,7 @@ App e sito leggono e scrivono gli stessi dati attraverso il server: quello che s
 ## 2. App desktop
 - Codice React in `src/` (React Compiler, Vite 8); funzionalità in `src/features/<nome>/`, parti generiche in `src/components` e `src/hooks`, chiamate al server in `src/services/serverApi.ts`, testi in `src/i18n/messages/` (4 lingue).
 - Parte Rust in `src-tauri/src/`: `discord_oauth_redirect.rs` riceve il ritorno dell'accesso Discord su `http://127.0.0.1:47823/discord/callback`; `session_vault.rs` custodisce il token di rinnovo nel portachiavi del sistema.
-- **Capability HTTP** (`src-tauri/capabilities/default.json`): l'app chiama solo l'API di Discord e il server su `*.workers.dev`. Un server nuovo va aggiunto qui. Solo in sviluppo locale, `src-tauri/tauri.local.conf.json` aggiunge `http://127.0.0.1:8787/*`.
+- **Capability HTTP** (`src-tauri/capabilities/default.json`): l'app chiama solo l'API di Discord e l'indirizzo esatto del server (`https://race-control-api.race-control-dashboard.workers.dev/*`), senza caratteri jolly. Con un server non locale `vite.config.ts` ferma build e avvio se l'origine di `VITE_CREW_API_URL` non è quella consentita qui: un server nuovo va aggiunto qui con una PR. Solo in sviluppo locale, `src-tauri/tauri.local.conf.json` aggiunge `http://127.0.0.1:8787/*`.
 - **Indirizzo del server**: `VITE_CREW_API_URL`, da `.env.production` (o dalla variabile di GitHub nel rilascio). La build di produzione si ferma se manca o se punta a `127.0.0.1`/`localhost`.
 - **Aggiornamento automatico firmato**: all'avvio l'app legge `latest.json` dall'ultima release di GitHub (`plugins.updater` in `src-tauri/tauri.conf.json`) e installa solo aggiornamenti firmati con la chiave del progetto. Vedi `docs/rilascio.md`.
 

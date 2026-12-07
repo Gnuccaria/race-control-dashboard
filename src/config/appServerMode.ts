@@ -92,3 +92,45 @@ export function assertInstallerServerUrl(serverUrl: string | undefined): void {
     );
   }
 }
+
+/** Forma minima di src-tauri/capabilities/default.json che serve al controllo dell'indirizzo del server. */
+export interface HttpCapability {
+  readonly permissions: readonly (string | { readonly identifier: string; readonly allow?: readonly { readonly url: string }[] })[];
+}
+
+const DISCORD_ORIGIN = 'https://discord.com';
+
+/** Origine (schema, host e porta) di un indirizzo, o undefined se non è leggibile come URL. */
+function originOf(url: string): string | undefined {
+  try {
+    return new URL(url.trim()).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Origini dei server consentiti dal permesso http:default della capability, Discord escluso. */
+function capabilityServerOrigins(capability: HttpCapability): string[] {
+  return capability.permissions
+    .flatMap((permission) =>
+      typeof permission === 'object' && permission.identifier === 'http:default' ? (permission.allow ?? []).map(({ url }) => url) : [],
+    )
+    .map(originOf)
+    .filter((origin): origin is string => origin !== undefined && origin !== DISCORD_ORIGIN);
+}
+
+/**
+ * Con un server non locale l'app compilata può chiamare solo gli indirizzi della capability HTTP: se l'origine di
+ * VITE_CREW_API_URL non è fra quelle consentite, l'app non raggiungerebbe il server. Meglio fermarsi subito.
+ */
+export function assertServerAllowedByCapability(serverUrl: string, capability: HttpCapability): void {
+  const allowedOrigins = capabilityServerOrigins(capability);
+  const serverOrigin = originOf(serverUrl);
+  if (serverOrigin && allowedOrigins.includes(serverOrigin)) return;
+  throw new Error(
+    `Build o avvio fermati: VITE_CREW_API_URL (${serverUrl}) non ha l'origine consentita dalla capability HTTP ` +
+      `(${allowedOrigins.join(', ') || 'nessun server'}).\n` +
+      'Se il server è cambiato, aggiorna src-tauri/capabilities/default.json con una PR; altrimenti correggi\n' +
+      'VITE_CREW_API_URL in .env.production o nella variabile di GitHub Actions.',
+  );
+}

@@ -1,11 +1,16 @@
 /// <reference types="vitest/config" />
 import babel from '@rolldown/plugin-babel';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import {
   assertInstallerServerUrl,
+  assertServerAllowedByCapability,
   findMissingLocalDiscordIdKeys,
+  type HttpCapability,
+  isLocalAddress,
   missingLocalDiscordIdsMessage,
 } from './src/config/appServerMode.ts';
 
@@ -33,10 +38,20 @@ function resolveServerUrl(mode: string): string | undefined {
   return serverUrl;
 }
 
+/** Capability HTTP dell'installer: gli indirizzi consentiti si leggono da qui, non da una copia. */
+function readHttpCapability(): HttpCapability {
+  // Percorso dalla stringa di import.meta.url: nei test in jsdom new URL(…) non è un URL che Node accetta.
+  const capabilityPath = join(dirname(fileURLToPath(import.meta.url)), 'src-tauri/capabilities/default.json');
+  return JSON.parse(readFileSync(capabilityPath, 'utf8'));
+}
+
 export default defineConfig(({ command, mode }) => {
   const serverUrl = resolveServerUrl(mode);
   // Installer: mai verso un server su questo computer.
   if (command === 'build') assertInstallerServerUrl(serverUrl);
+  // Server non locale (installer, npm run dev, desktop:dev:online): deve essere quello della capability HTTP.
+  // Con il server locale vale tauri.local.conf.json; nei test (mode 'test') le chiamate sono simulate.
+  if (serverUrl && mode !== 'test' && !isLocalAddress(serverUrl)) assertServerAllowedByCapability(serverUrl, readHttpCapability());
   // Server locale: senza gli ID del server Discord di prova ci si ferma qui, prima che l'app parta.
   const missingDiscordIdKeys = findMissingLocalDiscordIdKeys(process.env);
   if (missingDiscordIdKeys.length > 0) throw new Error(missingLocalDiscordIdsMessage(missingDiscordIdKeys));

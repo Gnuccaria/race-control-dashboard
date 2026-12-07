@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permessi della finestra principale: base, tema della finestra, pallino delle notifiche sull'icona e aggiornamento automatico dell'app, chiamate HTTP solo verso l'API di Discord e il server degli equipaggi su Cloudflare Workers.",
+  "description": "Permessi della finestra principale: base, tema della finestra, pallino delle notifiche sull'icona e aggiornamento automatico dell'app, chiamate HTTP solo verso l'API di Discord e l'indirizzo esatto del server degli equipaggi su Cloudflare Workers (vite.config.ts controlla che VITE_CREW_API_URL abbia la stessa origine).",
   "windows": [
     "main"
   ],
@@ -18,7 +18,7 @@
           "url": "https://discord.com/api/*"
         },
         {
-          "url": "https://*.workers.dev/*"
+          "url": "https://race-control-api.race-control-dashboard.workers.dev/*"
         }
       ]
     },

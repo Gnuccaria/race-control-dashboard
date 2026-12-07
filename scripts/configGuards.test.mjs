@@ -30,9 +30,9 @@ describe('vite.config.ts', () => {
   });
 
   it('lascia compilare l\'installer verso il server su Cloudflare', async () => {
-    const configFactory = await loadViteConfig({ VITE_CREW_API_URL: 'https://race-control-api.esempio.workers.dev', VITE_APP_SERVER: '' });
+    const configFactory = await loadViteConfig({ VITE_CREW_API_URL: 'https://race-control-api.race-control-dashboard.workers.dev', VITE_APP_SERVER: '' });
     const config = configFactory({ command: 'build', mode: 'production' });
-    expect(config.define['import.meta.env.VITE_CREW_API_URL']).toBe('"https://race-control-api.esempio.workers.dev"');
+    expect(config.define['import.meta.env.VITE_CREW_API_URL']).toBe('"https://race-control-api.race-control-dashboard.workers.dev"');
   });
 
   it('in sviluppo con il server locale usa 127.0.0.1:8787, non l\'indirizzo di produzione', async () => {
@@ -51,6 +51,59 @@ describe('vite.config.ts', () => {
   it('con il server locale e senza ID Discord di prova si ferma prima di partire', async () => {
     const configFactory = await loadViteConfig({ VITE_CREW_API_URL: 'http://127.0.0.1:8787', VITE_APP_SERVER: 'local' });
     expect(() => configFactory({ command: 'serve', mode: 'development' })).toThrow(/mancano gli ID del server Discord di prova/);
+  });
+});
+
+// Indirizzo del server consentito dalla capability HTTP dell'installer.
+const ALLOWED_SERVER_URL = 'https://race-control-api.race-control-dashboard.workers.dev';
+
+describe('vite.config.ts e capability HTTP', () => {
+  it('ferma la build se VITE_CREW_API_URL non ha l\'origine consentita dalla capability', async () => {
+    const wrongUrls = [
+      'https://altro-server.race-control-dashboard.workers.dev',
+      'https://race-control-api.altro.workers.dev',
+      'http://race-control-api.race-control-dashboard.workers.dev',
+      'https://race-control-api.race-control-dashboard.workers.dev:8443',
+      'non è un indirizzo',
+    ];
+    for (const serverUrl of wrongUrls) {
+      const configFactory = await loadViteConfig({ VITE_CREW_API_URL: serverUrl, VITE_APP_SERVER: '' });
+      expect(() => configFactory({ command: 'build', mode: 'production' }), serverUrl).toThrow(/capability HTTP/);
+    }
+  });
+
+  it('si ferma anche in sviluppo verso il server online (npm run dev, desktop:dev:online)', async () => {
+    for (const appServer of ['', 'online']) {
+      const configFactory = await loadViteConfig({ VITE_CREW_API_URL: 'https://race-control-api.altro.workers.dev', VITE_APP_SERVER: appServer });
+      expect(() => configFactory({ command: 'serve', mode: 'development' })).toThrow(/capability HTTP/);
+    }
+  });
+
+  it('lascia compilare con l\'origine giusta, anche con la / finale, un percorso o le maiuscole', async () => {
+    for (const serverUrl of [`${ALLOWED_SERVER_URL}/`, `${ALLOWED_SERVER_URL}/api`, ALLOWED_SERVER_URL.toUpperCase(), ALLOWED_SERVER_URL.toUpperCase().replace('HTTPS', 'https')]) {
+      const configFactory = await loadViteConfig({ VITE_CREW_API_URL: serverUrl, VITE_APP_SERVER: '' });
+      expect(() => configFactory({ command: 'build', mode: 'production' }), serverUrl).not.toThrow();
+    }
+  });
+
+  it('con il server locale non applica il controllo della capability', async () => {
+    const configFactory = await loadViteConfig({
+      VITE_CREW_API_URL: 'http://127.0.0.1:8787',
+      VITE_APP_SERVER: 'local',
+      VITE_DISCORD_GUILD_ID: '1',
+      VITE_DISCORD_ORGANIZATION_ROLE_ID: '2',
+      VITE_DISCORD_RACE_CONTROL_ROLE_ID: '3',
+      VITE_DISCORD_STEWARDS_ROLE_ID: '4',
+    });
+    expect(() => configFactory({ command: 'serve', mode: 'development' })).not.toThrow();
+  });
+
+  it('capabilities/default.json consente esattamente l\'API di Discord e l\'indirizzo del server', () => {
+    const capability = readJson('../src-tauri/capabilities/default.json');
+    const httpPermissions = capability.permissions.filter((permission) => permission?.identifier === 'http:default');
+    expect(httpPermissions).toHaveLength(1);
+    expect(httpPermissions[0].allow).toEqual([{ url: 'https://discord.com/api/*' }, { url: `${ALLOWED_SERVER_URL}/*` }]);
+    expect(capability.description).toContain('indirizzo esatto del server');
   });
 });
 
