@@ -86,3 +86,13 @@ export function publicJsonResponse(body: unknown): Response {
 export function errorResponse(status: number, code: ApiErrorCode, details?: unknown): Response {
   return jsonResponse(status, { error: { code, ...(details !== undefined && { details }) } });
 }
+
+/** Secondi da aspettare dopo un 429: i limiti di frequenza contano a finestre di 60 secondi. */
+export const RATE_LIMIT_RETRY_AFTER_SECONDS = 60;
+
+/** 429 too-many-requests, con l'attesa suggerita in Retry-After. */
+export function tooManyRequestsResponse(): Response {
+  const response = errorResponse(429, 'too-many-requests');
+  response.headers.set('Retry-After', String(RATE_LIMIT_RETRY_AFTER_SECONDS));
+  return response;
+}

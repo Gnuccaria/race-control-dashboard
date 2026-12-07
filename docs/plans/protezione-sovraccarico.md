@@ -43,7 +43,7 @@ Ordine: 1 e 2 sono indipendenti; 3 usa il codice d'errore del task 2; 4 viene do
   - Verifica: test prima rossi, poi verdi; `npm run check` e `npm run site:build` verdi.
   - Dipende da: niente.
 
-- [ ] **3 · Limiti di frequenza nel server**
+- [x] **3 · Limiti di frequenza nel server**
   - Obiettivo: criteri 1–6, 22–23. Quattro limiti per IP: tre applicati prima di instradare, uno sulle sole verifiche che chiamano Discord. 429 JSON, o pagina HTML per il referto. Se il limitatore manca o dà errore, la richiesta passa. La chiave è solo `CF-Connecting-IP`.
   - File:
     - `server/wrangler.jsonc` e `server/wrangler.local.jsonc`: `ratelimits` con `RATE_LIMIT_TOKEN_ROUTES` (1001, 1200/60 s), `RATE_LIMIT_SITE_SIGN_IN` (1002, 10/60 s), `RATE_LIMIT_RACE_REPORT` (1003, 20/60 s), `RATE_LIMIT_DISCORD_CHECKS` (1004, 60/60 s), identici nei due file;

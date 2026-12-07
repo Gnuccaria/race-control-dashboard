@@ -5,6 +5,7 @@ import { createChampionshipHandlers } from './championships/championshipHandlers
 import { createCrewHandlers } from './crews/crewHandlers';
 import type { Env } from './env';
 import { errorResponse, jsonResponse } from './http/jsonResponse';
+import { checkRateLimit } from './http/rateLimit';
 import { createPenaltyHandlers } from './penalties/penaltyHandlers';
 import { publicRaceHandlers } from './public/publicRaceHandlers';
 import { createRaceHandlers } from './races/raceHandlers';
@@ -77,6 +78,7 @@ async function logErrorResponse(request: Request, response: Response): Promise<v
  *   GET /public/disconnection-tickets/availability   (sito: invio dei ticket aperto o chiuso)
  *   GET /public/protests/form · /mine · /:id · /:id/video   POST /public/protests   PUT /public/protests/:id/video · /:id/youtube   (proteste dal sito)
  *   GET /protests · /protests/:id · /protests/:id/video   PUT /protests/:id/review   (proteste nell'app, Commissari Sportivi)
+ * Prima di instradare si controlla il limite di frequenza per IP del gruppo della rotta (http/rateLimit.ts).
  * La verifica Discord, le chiamate a Discord dell'accesso al sito e lo scaricamento dei siti di vetture e tracciati sono iniettabili per i test.
  */
 export function createApp(checkMembership?: MembershipChecker, discordFetch?: DiscordFetch, carSourceFetch?: SourceFetch) {
@@ -234,7 +236,8 @@ export function createApp(checkMembership?: MembershipChecker, discordFetch?: Di
   return async function handleRequest(request: Request, env: Env): Promise<Response> {
     let response: Response;
     try {
-      response = await route(request, env);
+      // Limite di frequenza prima di tutto: una richiesta oltre la soglia non verifica il token e non chiama Discord.
+      response = (await checkRateLimit(request, env)) ?? (await route(request, env));
     } catch (unexpectedError) {
       console.error('Errore imprevisto', unexpectedError);
       return errorResponse(500, 'unexpected');

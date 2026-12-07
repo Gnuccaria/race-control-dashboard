@@ -5,6 +5,7 @@
  */
 
 import { hashToken } from '../discord/discordRateLimit';
+import type { DiscordCheckLimit } from '../http/rateLimit';
 import { clearRejectedTokensForTests, lookupGuildMember } from '../discord/guildMemberLookup';
 
 const VERIFIED_MEMBERSHIP_TTL_MS = 5 * 60 * 1000;
@@ -20,7 +21,8 @@ export type MembershipCheck =
   | { readonly status: 'member-with-role'; readonly discordUserId: string; readonly access: AppAccess }
   | { readonly status: 'invalid-token' }
   | { readonly status: 'missing-role' }
-  | { readonly status: 'discord-unavailable' };
+  | { readonly status: 'discord-unavailable' }
+  | { readonly status: 'rate-limited' };
 
 interface MembershipSettings {
   /** La nostra applicazione Discord: si accettano solo i suoi token. */
@@ -34,6 +36,8 @@ interface MembershipSettings {
   readonly stewardsRoleId: string;
   /** Token del bot: i ruoli si leggono con il bot invece che con il token dell'utente (vedi guildMemberLookup). */
   readonly botToken?: string;
+  /** Limite delle verifiche verso Discord per l'IP di chi chiama (vedi guildMemberLookup). */
+  readonly discordCheckLimit?: DiscordCheckLimit;
 }
 
 /**
@@ -45,7 +49,7 @@ const verifiedMemberships = new Map<string, { readonly discordUserId: string; re
 
 export async function checkDiscordMembership(
   accessToken: string,
-  { applicationId, guildId, organizationRoleId, raceControlRoleId, stewardsRoleId, botToken }: MembershipSettings,
+  { applicationId, guildId, organizationRoleId, raceControlRoleId, stewardsRoleId, botToken, discordCheckLimit }: MembershipSettings,
   fetchFromDiscord: typeof fetch = fetch,
 ): Promise<MembershipCheck> {
   const tokenHash = await hashToken(accessToken);
@@ -54,10 +58,11 @@ export async function checkDiscordMembership(
     return { status: 'member-with-role', discordUserId: cachedMembership.discordUserId, access: cachedMembership.access };
   }
 
-  const lookup = await lookupGuildMember(fetchFromDiscord, { applicationId, guildId, botToken }, accessToken);
+  const lookup = await lookupGuildMember(fetchFromDiscord, { applicationId, guildId, botToken, discordCheckLimit }, accessToken);
   if (lookup.status === 'invalid-token') return { status: 'invalid-token' };
   if (lookup.status === 'not-member') return { status: 'missing-role' };
   if (lookup.status === 'unavailable') return { status: 'discord-unavailable' };
+  if (lookup.status === 'rate-limited') return { status: 'rate-limited' };
 
   const discordUserId = lookup.user.id;
   const { roles } = lookup;

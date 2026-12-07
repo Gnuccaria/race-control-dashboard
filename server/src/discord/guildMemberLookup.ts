@@ -1,4 +1,5 @@
 import { describeDiscordFailure, fetchWithDiscordRetry, hashToken, MEMBER_READ_RETRY } from './discordRateLimit';
+import { type DiscordCheckLimit, isWithinLimit } from '../http/rateLimit';
 import { checkTokenApplication } from './tokenApplication';
 
 /**
@@ -13,6 +14,8 @@ import { checkTokenApplication } from './tokenApplication';
  * Senza bot configurato, o se il bot non può leggere il membro, si usa /users/@me/guilds/{server}/member come prima.
  * Anche i rifiuti restano in memoria: token non valido 5 minuti, utente fuori dal server 1 minuto; Discord non
  * raggiungibile mai. Così lo stesso token rifiutato non torna a interrogare Discord a ogni richiesta.
+ * Un token che nessuna memoria copre consuma, prima della prima chiamata a Discord, il limite per IP delle
+ * verifiche verso Discord (RATE_LIMIT_DISCORD_CHECKS): oltre la soglia l'esito è «rate-limited», mai memorizzato.
  */
 
 const DISCORD_API_URL = 'https://discord.com/api/v10';
@@ -32,7 +35,8 @@ export type GuildMemberLookup =
   | { readonly status: 'member'; readonly user: DiscordUser; readonly nick: string | null; readonly roles: readonly string[] }
   | { readonly status: 'invalid-token' }
   | { readonly status: 'not-member' }
-  | { readonly status: 'unavailable' };
+  | { readonly status: 'unavailable' }
+  | { readonly status: 'rate-limited' };
 
 export interface GuildMemberLookupSettings {
   /** La nostra applicazione Discord (DISCORD_APPLICATION_ID): si accettano solo i suoi token. */
@@ -40,6 +44,8 @@ export interface GuildMemberLookupSettings {
   readonly guildId: string;
   /** Token del bot (DISCORD_BOT_TOKEN); senza, si legge il membro con il token dell'utente. */
   readonly botToken?: string;
+  /** Limite delle verifiche verso Discord per l'IP di chi chiama; senza, nessun limite. */
+  readonly discordCheckLimit?: DiscordCheckLimit;
 }
 
 interface DiscordMemberBody {
@@ -128,6 +134,9 @@ export async function lookupGuildMember(discordFetch: typeof fetch, settings: Gu
   const rejectionKey = `${settings.applicationId}:${settings.guildId}:${await hashToken(accessToken)}`;
   const rejected = rejectedTokens.get(rejectionKey);
   if (rejected && rejected.expiresAt > Date.now()) return rejected.lookup;
+
+  const { discordCheckLimit } = settings;
+  if (discordCheckLimit && !(await isWithinLimit(discordCheckLimit.limiter, discordCheckLimit.key, 'RATE_LIMIT_DISCORD_CHECKS'))) return { status: 'rate-limited' };
 
   const lookup = await lookupFromDiscord(discordFetch, settings, accessToken);
   if (lookup.status === 'invalid-token' || lookup.status === 'not-member') {
