@@ -8,7 +8,7 @@
  * Nome dell'intestazione CSP. Fase 1: solo segnalazione in console (Report-Only); fase 2: bloccante
  * (`Content-Security-Policy`), cambiando solo questa costante e site/public/_headers.
  */
-export const CSP_HEADER_NAME = 'Content-Security-Policy-Report-Only';
+export const CSP_HEADER_NAME = 'Content-Security-Policy';
 
 export const CONTENT_TYPE_OPTIONS = 'nosniff';
 
