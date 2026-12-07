@@ -6,7 +6,7 @@ Un task = un branch = una PR (skill `/task`). È un task di sicurezza: PR, commi
 
 ## Task
 
-- [ ] **1 · Controllo di `returnTo` con `URL` e origine del sito**
+- [x] **1 · Controllo di `returnTo` con `URL` e origine del sito**
   - Obiettivo: criteri 1–7 della spec. `completeSignIn` restituisce solo percorsi interni del sito, letti con `new URL(returnTo, location.origin)`; altrimenti `/`.
   - File:
     - `site/src/auth/siteAuthStore.ts`: in `completeSignIn` sostituire la condizione su `startsWith('/')` con la nuova funzione;
