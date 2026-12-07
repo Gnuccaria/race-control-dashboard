@@ -1,6 +1,7 @@
 import { SITE_DISCORD_APPLICATION_ID, SITE_DISCORD_CALLBACK_PATH, SITE_DISCORD_SCOPES, type SiteSession, type SiteUserProfile } from '@shared/siteAuth';
 import { useSyncExternalStore } from 'react';
 import { createPkcePair, createRandomToken } from '@/features/auth/model/pkce';
+import { internalReturnPath } from './internalReturnPath';
 import { endSiteSession, fetchSiteProfile, refreshSiteSession, type SiteSignInErrorCode, startSiteSession } from './siteAuthApi';
 
 /**
@@ -159,9 +160,7 @@ export function completeSignIn(searchParams: URLSearchParams): Promise<SignInCom
       return { isSuccess: false, errorCode: session.errorCode };
     }
     saveSession(session.value);
-    // Solo percorsi interni al sito.
-    const returnTo = pendingSignIn.returnTo.startsWith('/') && !pendingSignIn.returnTo.startsWith('//') ? pendingSignIn.returnTo : '/';
-    return { isSuccess: true, returnTo };
+    return { isSuccess: true, returnTo: internalReturnPath(pendingSignIn.returnTo, window.location.origin) };
   })();
   return completion;
 }
