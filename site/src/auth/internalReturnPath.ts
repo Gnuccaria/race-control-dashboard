@@ -13,16 +13,20 @@ function hasForbiddenCharacter(text: string): boolean {
   return false;
 }
 
+/** Comincia con una sola «/»: percorso del sito, non indirizzo verso un altro dominio. */
+const startsWithSingleSlash = (text: string) => text.startsWith('/') && !text.startsWith('//');
+
 /**
  * Pagina del sito dove tornare dopo l'accesso. Accetta solo percorsi interni del sito (una sola «/» iniziale),
- * letti come li legge il browser; restituisce percorso, query e «#…» dell'indirizzo letto, mai il testo originale.
- * In ogni altro caso la pagina iniziale.
+ * letti come li legge il browser; restituisce percorso, query e «#…» dell'indirizzo letto, mai il testo originale,
+ * e ricontrolla anche quello. In ogni altro caso (compreso un valore salvato che non è testo) la pagina iniziale.
  */
-export function internalReturnPath(returnTo: string, siteOrigin: string): string {
-  if (!returnTo.startsWith('/') || returnTo.startsWith('//') || hasForbiddenCharacter(returnTo)) return SITE_HOME_PATH;
+export function internalReturnPath(returnTo: unknown, siteOrigin: string): string {
+  if (typeof returnTo !== 'string' || !startsWithSingleSlash(returnTo) || hasForbiddenCharacter(returnTo)) return SITE_HOME_PATH;
   try {
     const url = new URL(returnTo, siteOrigin);
-    return url.origin === siteOrigin ? `${url.pathname}${url.search}${url.hash}` : SITE_HOME_PATH;
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    return url.origin === siteOrigin && startsWithSingleSlash(path) ? path : SITE_HOME_PATH;
   } catch {
     return SITE_HOME_PATH;
   }
