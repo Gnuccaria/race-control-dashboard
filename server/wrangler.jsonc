@@ -51,6 +51,18 @@
 	"ai": {
 		"binding": "AI"
 	},
+	// Limiti di frequenza per IP, a finestre di 60 s (soglie: docs/specs/protezione-sovraccarico.md).
+	// Uguali in wrangler.jsonc e wrangler.local.jsonc (lo controlla server/test/rateLimitConfig.test.ts); in locale li simula wrangler.
+	"ratelimits": [
+		// Rotte che verificano un token e ogni rotta non elencata negli altri gruppi.
+		{ "name": "RATE_LIMIT_TOKEN_ROUTES", "namespace_id": "1001", "simple": { "limit": 1200, "period": 60 } },
+		// POST /public/discord/session, /refresh, /sign-out.
+		{ "name": "RATE_LIMIT_SITE_SIGN_IN", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+		// GET /public/races/:id/report.pdf.
+		{ "name": "RATE_LIMIT_RACE_REPORT", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } },
+		// Solo le verifiche dei token che devono davvero interrogare Discord.
+		{ "name": "RATE_LIMIT_DISCORD_CHECKS", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } }
+	],
 	"vars": {
 		// Stessi valori di src/config/discordConfig.ts (app) e di shared/siteAuth.ts (DISCORD_SITE_APPLICATION_ID, sito): il server ricontrolla il ruolo (app) o la sola
 		// appartenenza al server (accesso al sito).

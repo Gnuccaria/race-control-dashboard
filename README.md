@@ -122,7 +122,7 @@ Si apre nel browser, nella lingua del browser (italiano, inglese, francese o ted
 - **Invia ticket di disconnessione** (quando la Direzione Gara ha aperto l'invio): posizione, distacco e giro della disconnessione. Il risultato arriva sulla pagina del ticket, che si aggiorna da sola. Al massimo 3 ticket in attesa a persona.
 - **Invia protesta**: la gara, tra quelle dei campionati del proprio equipaggio con una finestra delle proteste aperta (qualifiche o gara: lo decide l'orario di invio, e il menu lo indica accanto alla gara); lo stint (solo per le proteste di gara), giro, curva, gli altri equipaggi coinvolti, una descrizione e, se si vuole, un video (MP4, WebM o MOV, fino a 100 MB) o un link YouTube. Il video si può aggiungere anche dopo, entro 24 ore dall'invio. I video caricati si cancellano dopo 30 giorni. Al massimo 10 proteste in 24 ore a persona.
 - La **campanella del sito** avvisa quando un ticket ha il risultato o una protesta è stata decisa.
-- **Troppe richieste**: oltre ai limiti per persona (3 ticket in attesa, 10 proteste in 24 ore) c'è un limite per rete. Se dalla stessa rete arrivano troppe richieste in poco tempo, accesso, ticket e proteste mostrano «Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.»: basta aspettare un minuto. Se succede durante il rinnovo automatico dell'accesso, i dati di accesso restano nel browser e basta riaprire la pagina dopo un minuto.
+- **Troppe richieste**: oltre ai limiti per persona (3 ticket in attesa, 10 proteste in 24 ore) c'è un limite per rete. Se dalla stessa rete arrivano troppe richieste in poco tempo, accesso, ticket e proteste mostrano «Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.»: basta aspettare un minuto. Se succede durante il rinnovo automatico dell'accesso, i dati di accesso restano nel browser e basta riaprire la pagina dopo un minuto. Anche il referto di gara, aperto troppe volte di seguito dalla stessa rete, mostra per un minuto una pagina con lo stesso messaggio, nella lingua del sito.
 
 ## Importare gli equipaggi da un file CSV
 
@@ -183,6 +183,17 @@ npm run db:migrate:remote
 ```bash
 npm run deploy
 ```
+
+Limiti di frequenza: il server conta le richieste per rete (indirizzo IP) a finestre di 60 secondi, con i binding `ratelimits` di `server/wrangler.jsonc`. Oltre la soglia risponde «troppe richieste» per un minuto. Le soglie lasciano margine per tre persone sulla stessa rete con due finestre ciascuna in uso intenso:
+
+| Limite | Cosa conta | Soglia al minuto |
+| --- | --- | --- |
+| Rotte con token | ogni richiesta dell'app, profilo, ticket e proteste del sito | 1200 |
+| Accesso al sito | inizio, rinnovo e fine dell'accesso | 10 |
+| Referto PDF | ogni apertura del referto di gara | 20 |
+| Verifiche verso Discord | solo gli accessi che il server non ha già verificato da poco | 60 |
+
+Elenco delle gare, pagina di una gara, stato dell'invio dei ticket e `/health` non hanno limiti. Se Cloudflare non conta (binding assente o in errore) la richiesta passa.
 
 Controlli prima di pubblicare, dalla cartella principale (lint, tipi e test di app, sito, server e `shared/`):
 

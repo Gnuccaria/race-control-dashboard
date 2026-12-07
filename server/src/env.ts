@@ -21,6 +21,20 @@ export interface Env {
   readonly AI?: TranslationModel;
   /** Bucket R2 dei video delle proteste (`npx wrangler r2 bucket create race-control-protest-videos`). */
   readonly PROTEST_VIDEOS?: VideoBucket;
+  // Limiti di frequenza per IP (binding `ratelimits` di wrangler.jsonc); senza binding non si applica nessun limite.
+  /** Rotte che verificano un token e ogni rotta non elencata altrove: 1200 richieste al minuto. */
+  readonly RATE_LIMIT_TOKEN_ROUTES?: RateLimiter;
+  /** Inizio, rinnovo e fine dell'accesso al sito: 10 al minuto. */
+  readonly RATE_LIMIT_SITE_SIGN_IN?: RateLimiter;
+  /** Referto PDF pubblico: 20 al minuto. */
+  readonly RATE_LIMIT_RACE_REPORT?: RateLimiter;
+  /** Verifiche dei token che devono davvero interrogare Discord (nessuna memoria le copre): 60 al minuto. */
+  readonly RATE_LIMIT_DISCORD_CHECKS?: RateLimiter;
+}
+
+/** La parte del binding Rate Limiting di Cloudflare usata dal server (così i test possono usare un contatore finto). */
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
 /** La parte dell'API di R2 usata dal server (così i test possono usare un bucket in memoria). */
