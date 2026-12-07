@@ -57,13 +57,14 @@ describe('profilo e ruoli senza il limite stretto per utente', () => {
   it('token non valido, utente fuori dal server e bot che non può leggere', async () => {
     const discord = discordWithUserLimitReached();
     expect(await lookupGuildMember(discord.discordFetch, SETTINGS, 'scaduto')).toEqual({ status: 'invalid-token' });
-    expect(await lookupGuildMember(discordWithUserLimitReached({ botStatus: 404 }).discordFetch, SETTINGS, 'access-1')).toEqual({ status: 'not-member' });
     // Bot senza accesso: si torna al metodo di prima, che qui risponde 429.
     expect(await lookupGuildMember(discordWithUserLimitReached({ botStatus: 403 }).discordFetch, SETTINGS, 'access-1')).toEqual({ status: 'unavailable' });
     // Senza bot configurato si usa direttamente il metodo di prima.
     const withoutBot = discordWithUserLimitReached();
     expect(await lookupGuildMember(withoutBot.discordFetch, { applicationId: 'site-app-1', guildId: 'guild-1' }, 'access-1')).toEqual({ status: 'unavailable' });
     expect(withoutBot.calls).toEqual(['/users/@me/guilds/guild-1/member']);
+    // Per ultimo: un rifiuto per «non membro» resta in memoria un minuto e coprirebbe i casi sopra con lo stesso token.
+    expect(await lookupGuildMember(discordWithUserLimitReached({ botStatus: 404 }).discordFetch, SETTINGS, 'access-1')).toEqual({ status: 'not-member' });
   });
 
   it('l’accesso al sito riesce anche quando Discord limita la lettura dei ruoli con il token dell’utente', async () => {

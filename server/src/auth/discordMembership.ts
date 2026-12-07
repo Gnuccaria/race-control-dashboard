@@ -5,7 +5,7 @@
  */
 
 import { hashToken } from '../discord/discordRateLimit';
-import { lookupGuildMember } from '../discord/guildMemberLookup';
+import { clearRejectedTokensForTests, lookupGuildMember } from '../discord/guildMemberLookup';
 
 const VERIFIED_MEMBERSHIP_TTL_MS = 5 * 60 * 1000;
 
@@ -72,7 +72,8 @@ export async function checkDiscordMembership(
   return { status: 'member-with-role', discordUserId, access };
 }
 
-/** Solo per i test: svuota le verifiche memorizzate. */
+/** Solo per i test: svuota le verifiche memorizzate, e anche i rifiuti. */
 export function clearVerifiedMembershipsForTests() {
   verifiedMemberships.clear();
+  clearRejectedTokensForTests();
 }

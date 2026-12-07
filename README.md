@@ -20,6 +20,7 @@ Si entra nell'app con il proprio account **Discord**: la password la vede solo D
 Le sezioni di un altro ruolo non compaiono, e anche aprendo il loro indirizzo si vede "Pagina non trovata".
 Con **Ricorda l'accesso** l'app ti riconosce al prossimo avvio e ricontrolla ogni volta il ruolo: chi lo perde non entra più. **Esci**, nella tendina in alto a destra, chiude la sessione.
 App e sito usano due applicazioni Discord separate: l'accesso fatto sul sito vale solo per il sito, quello dell'app solo per l'app. Il server accetta solo questi accessi: un accesso Discord concesso a un'altra applicazione non vale, anche se l'account ha il ruolo.
+Per gli amministratori: dopo aver assegnato un ruolo nel server Discord, o dopo che un pilota è entrato nel server, l'accesso alla parte corrispondente può richiedere fino a 1 minuto. I ruoli letti dal bot restano in memoria 1 minuto, e anche un rifiuto per «non membro del server».
 
 ## L'app
 

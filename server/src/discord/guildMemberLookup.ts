@@ -1,4 +1,4 @@
-import { describeDiscordFailure, fetchWithDiscordRetry, MEMBER_READ_RETRY } from './discordRateLimit';
+import { describeDiscordFailure, fetchWithDiscordRetry, hashToken, MEMBER_READ_RETRY } from './discordRateLimit';
 import { checkTokenApplication } from './tokenApplication';
 
 /**
@@ -11,11 +11,15 @@ import { checkTokenApplication } from './tokenApplication';
  *      da quelli dell'utente; basta che il bot sia nel server, nessun intent privilegiato). I ruoli restano in
  *      memoria un minuto per utente, e fino a 10 minuti se poi Discord non risponde.
  * Senza bot configurato, o se il bot non può leggere il membro, si usa /users/@me/guilds/{server}/member come prima.
+ * Anche i rifiuti restano in memoria: token non valido 5 minuti, utente fuori dal server 1 minuto; Discord non
+ * raggiungibile mai. Così lo stesso token rifiutato non torna a interrogare Discord a ogni richiesta.
  */
 
 const DISCORD_API_URL = 'https://discord.com/api/v10';
 const MEMBER_ROLES_FRESH_MS = 60 * 1000;
 const MEMBER_ROLES_STALE_MS = 10 * 60 * 1000;
+const MAX_MEMORY_ENTRIES = 500;
+const REJECTION_TTL_MS = { 'invalid-token': 5 * 60 * 1000, 'not-member': 60 * 1000 } as const;
 
 export interface DiscordUser {
   readonly id: string;
@@ -49,9 +53,20 @@ const isDiscordUser = (value: unknown): value is DiscordUser =>
 
 const memberRoles = new Map<string, { readonly nick: string | null; readonly roles: readonly string[]; readonly fetchedAt: number }>();
 
-/** Solo per i test. */
+type RejectedLookup = Extract<GuildMemberLookup, { readonly status: keyof typeof REJECTION_TTL_MS }>;
+
+/** Rifiuti recenti per applicazione, server e hash del token (mai il token in chiaro). */
+const rejectedTokens = new Map<string, { readonly lookup: RejectedLookup; readonly expiresAt: number }>();
+
+/** Solo per i test: svuota i rifiuti memorizzati (lo fanno anche le altre funzioni clear…ForTests). */
+export function clearRejectedTokensForTests() {
+  rejectedTokens.clear();
+}
+
+/** Solo per i test: svuota ruoli e rifiuti memorizzati. */
 export function clearMemberRolesForTests() {
   memberRoles.clear();
+  rejectedTokens.clear();
 }
 
 async function read(discordFetch: typeof fetch, path: string, authorization: string): Promise<Response | null> {
@@ -104,12 +119,27 @@ async function lookupRolesWithBot(
   const member = (await response.json().catch(() => null)) as DiscordMemberBody | null;
   if (!member) return null;
   const entry = { nick: member.nick ?? null, roles: member.roles ?? [], fetchedAt: Date.now() };
-  if (memberRoles.size > 500) memberRoles.clear();
+  if (memberRoles.size > MAX_MEMORY_ENTRIES) memberRoles.clear();
   memberRoles.set(cacheKey, entry);
   return entry;
 }
 
-export async function lookupGuildMember(discordFetch: typeof fetch, { applicationId, guildId, botToken }: GuildMemberLookupSettings, accessToken: string): Promise<GuildMemberLookup> {
+export async function lookupGuildMember(discordFetch: typeof fetch, settings: GuildMemberLookupSettings, accessToken: string): Promise<GuildMemberLookup> {
+  const rejectionKey = `${settings.applicationId}:${settings.guildId}:${await hashToken(accessToken)}`;
+  const rejected = rejectedTokens.get(rejectionKey);
+  if (rejected && rejected.expiresAt > Date.now()) return rejected.lookup;
+
+  const lookup = await lookupFromDiscord(discordFetch, settings, accessToken);
+  if (lookup.status === 'invalid-token' || lookup.status === 'not-member') {
+    if (rejectedTokens.size >= MAX_MEMORY_ENTRIES) rejectedTokens.clear();
+    rejectedTokens.set(rejectionKey, { lookup, expiresAt: Date.now() + REJECTION_TTL_MS[lookup.status] });
+  } else {
+    rejectedTokens.delete(rejectionKey);
+  }
+  return lookup;
+}
+
+async function lookupFromDiscord(discordFetch: typeof fetch, { applicationId, guildId, botToken }: GuildMemberLookupSettings, accessToken: string): Promise<GuildMemberLookup> {
   const application = await checkTokenApplication(discordFetch, applicationId, accessToken);
   if (application === 'invalid-token' || application === 'foreign') return { status: 'invalid-token' };
   if (application === 'unavailable') return { status: 'unavailable' };
