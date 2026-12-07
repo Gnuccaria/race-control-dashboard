@@ -17,6 +17,7 @@ Lavori decisi ma non ancora pianificati. Quando uno parte, diventa una spec in `
   - [ ] Rinnovo non disponibile durante l'uso (Discord o server giù per un momento): lo stato diventa «uscito» con l'errore, i token restano e non si riprova fino alla riapertura della pagina (all'apertura invece il profilo si riprova tre volte).
   - [ ] Archiviazione del browser non disponibile: si risulta entrati, ma `getFreshSiteAccessToken` restituisce `null`, quindi ticket e proteste non partono. Il commento in `writeStorage` dice che «l'accesso dura finché la pagina è aperta»: vale per lo stato, non per le richieste.
   - Minori, da sapere: `invalid-request` sul profilo viene riprovato tre volte; token salvati illeggibili restano in `localStorage` (si risulta usciti).
+- [ ] **Commento sbagliato in `server/test/siteAuthApi.test.ts`** (riga 89 circa, test con il Discord «occupato»): dice che la prima lettura del profilo riceve «429 e poi 503», ma il Discord finto risponde solo 429 e poi passa al Discord simulato normale. Correggere solo il commento (autorizzato da Niko), senza toccare asserzioni né Discord finto.
 - [ ] **Test del controllo «si apre solo l'indirizzo di Discord»** (dalla Fase 5, PR 3): oggi il controllo del prefisso `https://discord.com/oauth2/authorize?` sta dentro il comando Tauri `authorize_in_browser`, che richiede una finestra, e non si prova senza rifattorizzare. Spostarlo in una funzione a sé e provarla con `cargo test`.
 
 ## Accesso e ruoli
