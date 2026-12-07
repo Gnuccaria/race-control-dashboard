@@ -3,7 +3,7 @@
 	// Differenze da wrangler.jsonc, controllate da server/test/localWranglerConfig.test.ts:
 	// - database D1 locale con un ID finto: anche un `--remote` dato per sbaglio con questo file non trova
 	//   nessun database su Cloudflare;
-	// - bucket R2 dei video simulato in locale da wrangler, senza il binding `remote: true`;
+	// - bucket R2 dei video e dei referti simulati in locale da wrangler, senza il binding `remote: true`;
 	// - limiti di frequenza (`ratelimits`) identici, simulati in locale da wrangler;
 	// - niente Workers AI: le traduzioni delle penalità restano vuote, come previsto dal codice;
 	// - ID del server Discord e dei ruoli: segnaposto, sostituiti da quelli del server di prova scritti in
@@ -41,6 +41,10 @@
 		{
 			"binding": "PROTEST_VIDEOS",
 			"bucket_name": "race-control-protest-videos-local"
+		},
+		{
+			"binding": "RACE_REPORTS",
+			"bucket_name": "race-control-reports-local"
 		}
 	],
 	// Limiti di frequenza per IP, a finestre di 60 s (soglie: docs/specs/protezione-sovraccarico.md).

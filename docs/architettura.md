@@ -34,6 +34,7 @@ App e sito leggono e scrivono gli stessi dati attraverso il server: quello che s
 - **D1** (SQLite), binding `CREWS_DB`, database `race-control`. Schema in `server/migrations/00NN_descrizione.sql`: solo migrazioni nuove, mai modifiche a quelle esistenti. Online si applicano con `npm run db:migrate:remote` prima del deploy.
 - **`app_settings`** (chiave → testo, con chi l'ha cambiata): invio dei ticket aperto o chiuso, fonti scaricate dall'ultimo «Aggiorna dati» di vetture e tracciati.
 - **R2**, binding `PROTEST_VIDEOS`: video delle proteste, cancellati dopo 30 giorni; il server risponde 410 per un video scaduto anche se R2 non l'ha ancora cancellato.
+- **R2**, binding `RACE_REPORTS` (bucket `race-control-reports`, in locale `race-control-reports-local`): referti PDF già generati, con il nome `<id gara>/<lingua>/<impronta>.pdf` (francese e tedesco usano il file inglese). L'impronta (`server/src/reports/raceReportCache.ts`) è lo SHA-256 del modello del referto, dei testi fissi della lingua e di `REPORT_LAYOUT_VERSION`, ed è anche l'`ETag`: `If-None-Match` uguale → 304, poi il file di R2 (`X-Report-Cache: hit`), altrimenti PDF generato e salvato (`miss`). `Cache-Control: public, no-cache`. Senza bucket o con R2 in errore il PDF si genera comunque. Le copie vecchie le cancella una regola di scadenza di 30 giorni sul bucket, senza codice di pulizia.
 - **Workers AI**, binding `AI`: traduzione delle penalità (`server/src/translation/`). In locale non c'è: traduzioni vuote.
 
 ## 6. Accesso e ruoli

@@ -248,8 +248,8 @@ describe('impronta del referto', () => {
     const pdfHash = createHash('sha256').update(await renderRaceReportPdf(report)).digest('hex');
     expect({ version: REPORT_LAYOUT_VERSION, fingerprint: await raceReportFingerprint(report), pdfHash }).toEqual({
       version: 1,
-      fingerprint: 'DA_FOTOGRAFARE',
-      pdfHash: 'DA_FOTOGRAFARE',
+      fingerprint: '2a3676c39b9a7830b70bf5f67c6b256b38bb67c133c4edea6341c732ca341ad2',
+      pdfHash: '5e174c8a9f6bd1d3d4e8310abfe95ebe7625a6d6dab93699b3550f6689c0fd28',
     });
   });
 });

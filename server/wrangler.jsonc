@@ -36,6 +36,7 @@
 		}
 	],
 	// Video delle proteste caricati dal sito: bucket R2 creato con `npx wrangler r2 bucket create race-control-protest-videos`.
+	// Referti PDF già generati: bucket `race-control-reports`, con la regola di scadenza di 30 giorni impostata a mano.
 	"r2_buckets": [
 		{
 			"binding": "PROTEST_VIDEOS",
@@ -45,6 +46,10 @@
 			"bucket_name": "race-control-protest-videos",
 			"binding": "race_control_protest_videos",
 			"remote": true
+		},
+		{
+			"binding": "RACE_REPORTS",
+			"bucket_name": "race-control-reports"
 		}
 	],
 	// Workers AI: traduce in inglese violazione e motivazione delle penalità (quota gratuita giornaliera).

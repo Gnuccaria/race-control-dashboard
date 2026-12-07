@@ -66,7 +66,7 @@ Ordine: 1 e 2 sono indipendenti; 3 usa il codice d'errore del task 2; 4 viene do
   - Verifica: test prima rossi, poi verdi; `npm run check` verde; prove locali 1, 1b, 2 e 4 (comandi sotto).
   - Dipende da: task 2.
 
-- [ ] **4 · Cache del referto su R2 con ETag**
+- [x] **4 · Cache del referto su R2 con ETag**
   - Obiettivo: criteri 14–21 e 24. Impronta dei dati, 304 con `If-None-Match`, `hit`/`miss` da R2, PDF sempre servito anche senza R2.
   - File:
     - `server/wrangler.jsonc`: bucket `race-control-reports`, binding `RACE_REPORTS`; `server/wrangler.local.jsonc`: `race-control-reports-local`, senza `remote`;

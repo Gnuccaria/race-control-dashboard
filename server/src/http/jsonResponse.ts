@@ -53,20 +53,36 @@ export function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+/** Da dove arriva il referto servito: R2 (`hit`) o generato al momento (`miss`, anche senza R2). */
+export type ReportCacheStatus = 'hit' | 'miss';
+
 /**
- * PDF per il sito pubblico, con la stessa cache delle risposte JSON. Il nome del file vale sia per l'apertura
+ * Cache del referto nel browser e nella rete: si tiene, ma va sempre ricontrollato con l'ETag (impronta dei dati),
+ * così una penalità modificata si vede subito e un referto invariato costa solo un 304.
+ */
+const REPORT_CACHE_CONTROL = 'public, no-cache';
+
+/**
+ * PDF per il sito pubblico, con l'impronta dei dati come ETag. Il nome del file vale sia per l'apertura
  * nella pagina sia per il download (ASCII semplice più la forma UTF-8 per gli accenti).
  */
-export function publicPdfResponse(pdfBytes: Uint8Array, fileName: string): Response {
+export function publicPdfResponse(pdf: Uint8Array | ReadableStream, fileName: string, fingerprint: string, cacheStatus: ReportCacheStatus): Response {
   const asciiName = fileName.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/"/g, '');
-  return new Response(pdfBytes, {
+  return new Response(pdf, {
     status: 200,
     headers: {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-      'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+      'Cache-Control': REPORT_CACHE_CONTROL,
+      ETag: `"${fingerprint}"`,
+      'X-Report-Cache': cacheStatus,
     },
   });
+}
+
+/** 304: il referto che il browser ha già (stessa impronta) è ancora quello giusto. */
+export function notModifiedPdfResponse(fingerprint: string): Response {
+  return new Response(null, { status: 304, headers: { 'Cache-Control': REPORT_CACHE_CONTROL, ETag: `"${fingerprint}"` } });
 }
 
 /**

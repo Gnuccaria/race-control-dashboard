@@ -117,7 +117,7 @@ Si apre nel browser, nella lingua del browser (italiano, inglese, francese o ted
   - **Qualifiche**: l'ordine delle qualifiche con lo stesso aspetto della classifica, con i tempi Q1 e Q2.
   - **Gara** (la scheda iniziale): la classifica con vettura, giri, distacco e penalità (decisioni a tempo più cambi pilota, come nel referto). Per una gara non ancora disputata è vuota.
   - **Meteo**: il pattern meteo salvato in Crea pattern meteo, con la qualifica e una riga per stint; ogni slot mostra l'icona del meteo e il codice.
-  - **Documentazione**: briefing pre-gara e referto di qualifica (non ancora disponibili) e **referto di gara**. Accanto a ogni documento ci sono "Visualizza" e il pulsante con l'icona per scaricare il PDF. "Visualizza" divide lo spazio: l'elenco si stringe a sinistra e a destra compare il PDF; aprendo un altro documento, il suo PDF prende il posto di quello aperto. Il referto è in italiano con il sito in italiano e in inglese con le altre lingue; la classifica ha nella colonna Leader la durata della gara per il primo e il distacco per gli altri, e le penalità comprendono in fondo quelle dei **cambi pilota** (una riga per vettura, con i secondi arrotondati per eccesso).
+  - **Documentazione**: briefing pre-gara e referto di qualifica (non ancora disponibili) e **referto di gara**. Accanto a ogni documento ci sono "Visualizza" e il pulsante con l'icona per scaricare il PDF. "Visualizza" divide lo spazio: l'elenco si stringe a sinistra e a destra compare il PDF; aprendo un altro documento, il suo PDF prende il posto di quello aperto. Il referto è in italiano con il sito in italiano e in inglese con le altre lingue; la classifica ha nella colonna Leader la durata della gara per il primo e il distacco per gli altri, e le penalità comprendono in fondo quelle dei **cambi pilota** (una riga per vettura, con i secondi arrotondati per eccesso). Il referto è sempre aggiornato: dopo una penalità o una classifica modificata nell'app, la volta successiva che lo si apre mostra già i dati nuovi.
 - **Accesso con Discord**: basta far parte del server Discord della lega. L'equipaggio si riconosce dal ruolo Discord. Discord chiede di autorizzare **Race Control – Sito**, l'applicazione del sito, diversa da quella dell'app.
 - **Invia ticket di disconnessione** (quando la Direzione Gara ha aperto l'invio): posizione, distacco e giro della disconnessione. Il risultato arriva sulla pagina del ticket, che si aggiorna da sola. Al massimo 3 ticket in attesa a persona.
 - **Invia protesta**: la gara, tra quelle dei campionati del proprio equipaggio con una finestra delle proteste aperta (qualifiche o gara: lo decide l'orario di invio, e il menu lo indica accanto alla gara); lo stint (solo per le proteste di gara), giro, curva, gli altri equipaggi coinvolti, una descrizione e, se si vuole, un video (MP4, WebM o MOV, fino a 100 MB) o un link YouTube. Il video si può aggiungere anche dopo, entro 24 ore dall'invio. I video caricati si cancellano dopo 30 giorni. Al massimo 10 proteste in 24 ore a persona.
@@ -194,6 +194,17 @@ Limiti di frequenza: il server conta le richieste per rete (indirizzo IP) a fine
 | Verifiche verso Discord | solo gli accessi che il server non ha già verificato da poco | 60 |
 
 Elenco delle gare, pagina di una gara, stato dell'invio dei ticket e `/health` non hanno limiti. Se Cloudflare non conta (binding assente o in errore) la richiesta passa.
+
+Referti di gara: il server salva ogni referto PDF già generato nel bucket R2 `race-control-reports` (binding `RACE_REPORTS`), con un nome legato ai dati della gara. Quando cambiano penalità, risultati o equipaggi, il referto si rigenera da solo; le copie vecchie restano nel bucket finché la regola di scadenza non le cancella. Se il bucket manca o non risponde, il referto si genera a ogni apertura come prima. Da fare una volta, prima della pubblicazione che introduce il bucket, dalla cartella `server` (agiscono online):
+
+```bash
+npx wrangler r2 bucket create race-control-reports
+```
+```bash
+npx wrangler r2 bucket lifecycle add race-control-reports scadenza-referti --expire-days 30
+```
+
+In alternativa, dalla dashboard di Cloudflare: R2 → `race-control-reports` → Settings → Object lifecycle rules, «elimina dopo 30 giorni». Se cambia la grafica del referto (`server/src/reports/raceReportPdf.ts`), va aumentato `REPORT_LAYOUT_VERSION` in `server/src/reports/raceReportCache.ts`, altrimenti resterebbero servite le copie con la grafica vecchia: lo ricorda un test.
 
 Controlli prima di pubblicare, dalla cartella principale (lint, tipi e test di app, sito, server e `shared/`):
 
