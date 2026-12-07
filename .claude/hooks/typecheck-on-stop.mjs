@@ -3,6 +3,9 @@
 // - Gira solo se file .ts/.tsx, tsconfig*.json o package.json sono cambiati dall'ultimo typecheck riuscito
 //   (impronta di percorso, dimensione e data di modifica, salvata in node_modules/.cache/claude-hooks/):
 //   una risposta senza modifiche al codice non costa niente.
+// - Dipendenze mancanti (node_modules assente o senza pacchetti nella radice o in server/): niente tsc, che darebbe falsi errori
+//   di tipo; dice di installarle (di solito lo fa già l'hook SessionStart install-dependencies.mjs), una volta sola
+//   finché il codice non cambia.
 // - Typecheck rosso: esce con 2 e passa gli errori all'agente, che continua a correggere.
 // - Contro i cicli infiniti usa `stop_hook_active` (il meccanismo di Claude Code): se l'agente è già stato fermato una
 //   volta da un hook Stop, il typecheck si rifà ma non blocca più; se è ancora rosso avvisa la persona.
@@ -13,10 +16,13 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dependenciesMissing, INSTALL_COMMAND_HINT, PROJECT_FOLDERS } from './install-dependencies.mjs';
 
 const RELEVANT_FILE = /\.(ts|tsx)$|(^|\/)tsconfig[^/]*\.json$|(^|\/)package(-lock)?\.json$/;
 const MAX_REPORTED_LINES = 25;
 export const STATE_FILE = join('node_modules', '.cache', 'claude-hooks', 'typecheck-ok.txt');
+// Nella stessa cartella di STATE_FILE: le voci nascoste di node_modules non contano come dipendenze installate.
+const MISSING_STATE_NAME = 'dipendenze-mancanti.txt';
 
 export const isRelevantFile = (path) => RELEVANT_FILE.test(path);
 
@@ -61,11 +67,39 @@ function runTypecheck(projectDir) {
 }
 
 /**
+ * Dipendenze mancanti: niente tsc (darebbe falsi errori di tipo). Blocca una volta sola per ogni versione del codice
+ * (impronta salvata a parte, l'altra sparisce con node_modules): se npm ci non riesce, per esempio senza rete, le
+ * risposte successive senza modifiche non vengono bloccate di nuovo.
+ */
+function reportMissingDependencies({ missing, current, stopHookActive, statePath }) {
+  const message = `Dipendenze mancanti (${missing.join(', ')}): typecheck non eseguito, darebbe falsi errori di tipo. Esegui ${INSTALL_COMMAND_HINT}.`;
+  let warned = null;
+  try {
+    warned = readFileSync(statePath, 'utf8').trim();
+  } catch {
+    // nessun avviso finora
+  }
+  if (current && current === warned) return { exitCode: 0, stderr: '', stdout: '' };
+  if (current) {
+    try {
+      mkdirSync(dirname(statePath), { recursive: true });
+      writeFileSync(statePath, `${current}\n`);
+    } catch {
+      // senza memoria dell'avviso si avvisa anche la prossima volta: nessun danno
+    }
+  }
+  if (stopHookActive) return { exitCode: 0, stderr: '', stdout: JSON.stringify({ systemMessage: message }) };
+  return { exitCode: 2, stderr: `${message}\n`, stdout: '' };
+}
+
+/**
  * Decisione dell'hook, separata da stdin, processi e file per poterla provare.
  * Restituisce { exitCode, stderr, stdout } da riportare a Claude Code.
  */
 export function decideStop({ stopHookActive, projectDir, fingerprint = typecheckFingerprint, typecheck = runTypecheck, statePath = join(projectDir, STATE_FILE) }) {
   const current = fingerprint(projectDir);
+  const missing = PROJECT_FOLDERS.filter(({ path }) => dependenciesMissing(join(projectDir, path))).map(({ label }) => label);
+  if (missing.length) return reportMissingDependencies({ missing, current, stopHookActive, statePath: join(dirname(statePath), MISSING_STATE_NAME) });
   let saved = null;
   try {
     saved = readFileSync(statePath, 'utf8').trim();

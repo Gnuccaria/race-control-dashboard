@@ -1,8 +1,11 @@
-// Controlli sulle configurazioni: vite.config.ts (installer e server locale), permessi HTTP di Tauri e installazioni npm nei workflow.
+// Controlli sulle configurazioni: vite.config.ts (installer e server locale), permessi HTTP di Tauri e installazioni npm
+// nei workflow, nelle istruzioni di CLAUDE.md e nell'hook SessionStart.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { NPM_CI_ARGS } from '../.claude/hooks/install-dependencies.mjs';
 
 // Percorsi relativi a questa cartella (in jsdom new URL(…, import.meta.url) non dà un URL file:).
 const readText = (path) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), path), 'utf8');
@@ -77,6 +80,13 @@ describe('permessi HTTP di Tauri', () => {
   });
 });
 
+// npm ci e i suoi alias (cit, install-ci-test), con uno o più spazi.
+const npmCiCommand = /\bnpm\s+(ci|cit|install-ci-test)\b/;
+// Il flag vale solo da solo: --ignore-scripts=false riattiverebbe gli script.
+const ignoreScriptsFlag = /--ignore-scripts(?![=\w-])/;
+// npm install e gli altri comandi che lanciano gli script di installazione.
+const npmInstallCommand = /\bnpm\s+(i|install|add|it|install-test|rebuild)\b/;
+
 describe('installazioni npm nei workflow', () => {
   const workflowFiles = readdirSync(join(dirname(fileURLToPath(import.meta.url)), '../.github/workflows'))
     .filter((name) => /\.ya?ml$/.test(name));
@@ -85,13 +95,6 @@ describe('installazioni npm nei workflow', () => {
       .split('\n')
       .map((line, index) => ({ where: `${name}:${index + 1}`, line })),
   );
-
-  // npm ci e i suoi alias (cit, install-ci-test), con uno o più spazi.
-  const npmCiCommand = /\bnpm\s+(ci|cit|install-ci-test)\b/;
-  // Il flag vale solo da solo: --ignore-scripts=false riattiverebbe gli script.
-  const ignoreScriptsFlag = /--ignore-scripts(?![=\w-])/;
-  // npm install e gli altri comandi che lanciano gli script di installazione.
-  const npmInstallCommand = /\bnpm\s+(i|install|add|it|install-test|rebuild)\b/;
 
   it('ogni npm ci ha --ignore-scripts', () => {
     const npmCiLines = workflowLines.filter(({ line }) => npmCiCommand.test(line));
@@ -115,5 +118,29 @@ describe('installazioni npm nei workflow', () => {
       expect(npmInstallCommand.test(line)).toBe(true);
     }
     for (const line of ['npm init', 'npm run check', 'npm ci --ignore-scripts']) expect(npmInstallCommand.test(line)).toBe(false);
+  });
+});
+
+describe('installazioni npm nelle istruzioni per l\'agente', () => {
+  // I comandi fra apici inversi di CLAUDE.md; quelli preceduti da «mai» sono divieti, non istruzioni.
+  // Per questo nella riga «Installare» i divieti vanno scritti nella forma «mai `…`».
+  const commands = [...readText('../CLAUDE.md').matchAll(/(\bmai\s+)?`([^`\n]+)`/gi)]
+    .filter(([, prohibition]) => !prohibition)
+    .map(([, , command]) => command);
+
+  it('CLAUDE.md installa con npm ci --ignore-scripts, nella radice e in server/', () => {
+    const npmCiCommands = commands.filter((command) => npmCiCommand.test(command));
+    expect(npmCiCommands.filter((command) => !command.includes('--prefix')).length).toBeGreaterThan(0);
+    expect(npmCiCommands.filter((command) => command.includes('--prefix server')).length).toBeGreaterThan(0);
+    expect(npmCiCommands.filter((command) => !ignoreScriptsFlag.test(command))).toEqual([]);
+  });
+
+  it('CLAUDE.md non indica npm install', () => {
+    expect(commands.filter((command) => npmInstallCommand.test(command))).toEqual([]);
+  });
+
+  it('l\'hook SessionStart installa con npm ci --ignore-scripts', () => {
+    expect(npmCiCommand.test(`npm ${NPM_CI_ARGS.join(' ')}`)).toBe(true);
+    expect(ignoreScriptsFlag.test(NPM_CI_ARGS.join(' '))).toBe(true);
   });
 });

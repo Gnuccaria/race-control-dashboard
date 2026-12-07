@@ -11,6 +11,8 @@
       "Bash(npm run test:run)",
       "Bash(npm run test:all)",
       "Bash(npm run site:build)",
+      "Bash(npm ci --ignore-scripts --no-audit --no-fund)",
+      "Bash(npm ci --ignore-scripts --prefix server --no-audit --no-fund)",
       "Bash(npm run test:run --prefix server)",
       "Bash(npm run test:run --prefix server *)",
       "Bash(npx vitest run)",
@@ -140,6 +142,18 @@
     ]
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/install-dependencies.mjs\"",
+            "timeout": 200,
+            "statusMessage": "Controllo delle dipendenze (npm ci --ignore-scripts se servono)"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
