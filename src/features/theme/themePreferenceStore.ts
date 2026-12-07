@@ -6,7 +6,10 @@ import { syncDesktopWindowTheme } from './desktopWindowTheme';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
-/** La stessa chiave è letta dallo script inline in index.html, che applica il tema prima del primo paint. */
+/**
+ * La stessa chiave è letta dallo script inline in index.html e, nel sito, da site/public/theme-init.js:
+ * applicano il tema prima del primo paint.
+ */
 export const THEME_PREFERENCE_STORAGE_KEY = 'app:theme-preference';
 
 const MANUAL_THEME_PREFERENCES: readonly ThemePreference[] = ['light', 'dark'];

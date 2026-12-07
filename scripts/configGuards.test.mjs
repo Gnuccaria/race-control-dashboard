@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { NPM_CI_ARGS } from '../.claude/hooks/install-dependencies.mjs';
+import { THEME_PREFERENCE_STORAGE_KEY } from '../src/features/theme/themePreferenceStore.ts';
 
 // Percorsi relativi a questa cartella (in jsdom new URL(…, import.meta.url) non dà un URL file:).
 const readText = (path) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), path), 'utf8');
@@ -130,6 +131,29 @@ describe('permessi HTTP di Tauri', () => {
     expect(startLocalApp).toContain('src-tauri/tauri.local.conf.json');
     expect(JSON.stringify(packageJson.scripts)).not.toContain('tauri.local.conf.json');
     expect(releaseWorkflow).not.toContain('tauri.local.conf.json');
+  });
+});
+
+describe('site/index.html', () => {
+  const siteHtml = readText('../site/index.html');
+  const scriptTags = [...siteHtml.matchAll(/<script\b([^>]*)>/gi)];
+
+  it('non contiene script in linea, così la CSP non deve consentirli', () => {
+    expect(scriptTags.length).toBeGreaterThan(0);
+    for (const [, attributes] of scriptTags) expect(attributes).toMatch(/\bsrc\s*=/i);
+  });
+
+  it('carica theme-init.js nell\'<head>, sincrono e prima del codice del sito', () => {
+    const themeScript = siteHtml.indexOf('<script src="/theme-init.js"></script>');
+    expect(themeScript).toBeGreaterThan(-1);
+    expect(themeScript).toBeLessThan(siteHtml.indexOf('</head>'));
+    expect(themeScript).toBeLessThan(siteHtml.indexOf('/src/main.tsx'));
+  });
+
+  it('theme-init.js applica la modalità notte salvata con la stessa chiave dell\'app', () => {
+    const themeInit = readText('../site/public/theme-init.js');
+    expect(themeInit).toContain(`'${THEME_PREFERENCE_STORAGE_KEY}'`);
+    expect(themeInit).toContain('document.documentElement.dataset.theme');
   });
 });
 
