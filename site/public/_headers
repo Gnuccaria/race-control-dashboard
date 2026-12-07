@@ -1,0 +1,8 @@
+# Intestazioni di sicurezza di pagine e file statici del sito (spec docs/specs/capability-e-csp.md, criteri 6–8).
+# Le applicano gli asset statici di Workers; le risposte del codice del Worker le ricevono da
+# server/src/http/securityHeaders.ts. I valori devono coincidere: lo controlla server/test/siteHeaders.test.ts.
+# Fase 1: CSP solo in segnalazione (Report-Only); fase 2: Content-Security-Policy, insieme a CSP_HEADER_NAME.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cdn.discordapp.com; font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src https://www.youtube-nocookie.com; object-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

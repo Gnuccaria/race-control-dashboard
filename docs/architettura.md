@@ -20,6 +20,7 @@ App e sito leggono e scrivono gli stessi dati attraverso il server: quello che s
 ## 3. Sito pubblico
 - Codice in `site/src/` (pagine, accesso, ticket, proteste, notifiche), build in `site/dist`.
 - Il Worker serve i file del sito (`assets` in `server/wrangler.jsonc`, `not_found_handling: single-page-application`). I percorsi in `run_worker_first` passano invece sempre dal codice del server: ogni prefisso di API nuovo va aggiunto lì, altrimenti risponde la pagina del sito (controllo in `server/test/workerRoutes.test.ts`).
+- **Intestazioni di sicurezza** (`nosniff`, `Referrer-Policy`, Content-Security-Policy, oggi in sola segnalazione `-Report-Only`): le pagine e i file statici le ricevono da `site/public/_headers`, le risposte del codice del Worker da `server/src/http/securityHeaders.ts`, all'uscita del gestore. I due devono coincidere (controllo in `server/test/siteHeaders.test.ts`). La CSP non va in un `<meta>` e il sito non ha script in linea: il tema iniziale sta in `site/public/theme-init.js`.
 - Endpoint pubblici senza accesso: `/public/races`, `/public/races/:id`, `/health`.
 
 ## 4. Server
