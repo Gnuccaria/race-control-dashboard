@@ -1,7 +1,7 @@
 // Test dell'hook Stop del typecheck: quando gira, cosa restituisce, e che non crei cicli infiniti
 // (con stop_hook_active non blocca più). Il typecheck vero è sostituito da una funzione finta.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -13,6 +13,10 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 execFileSync('git', ['-C', root, 'init', '-q']);
 writeFileSync(join(root, 'a.ts'), 'export const a = 1;\n');
 writeFileSync(join(root, '.gitignore'), 'node_modules\n');
+// Dipendenze «installate» nella radice e in server/: senza, l'hook non lancia il typecheck (vedi il blocco apposito).
+const fakePackages = [join(root, 'node_modules', 'pacchetto'), join(root, 'server', 'node_modules', 'pacchetto')];
+const installFakeDependencies = () => fakePackages.forEach((dir) => mkdirSync(dir, { recursive: true }));
+installFakeDependencies();
 
 const TSC_FAILURE = "src/a.ts(3,9): error TS2322: Type 'string' is not assignable to type 'number'.\nserver/src/app.ts(10,1): error TS2304: Cannot find name 'x'.\n";
 const fakeTypecheck = (ok) => {
@@ -110,5 +114,40 @@ describe('decisione a fine lavoro', () => {
     const started = performance.now();
     expect(typecheckFingerprint(join(import.meta.dirname, '..', '..'))).toMatch(/^[0-9a-f]{64}$/);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('dipendenze mancanti', () => {
+  afterAll(installFakeDependencies);
+
+  it.each([
+    ['radice', join(root, 'node_modules')],
+    ['server/', join(root, 'server', 'node_modules')],
+  ])('node_modules mancante in %s: niente typecheck (falsi errori), blocca e dice di installare', (label, dir) => {
+    installFakeDependencies();
+    rmSync(dir, { recursive: true, force: true });
+    const typecheck = fakeTypecheck(false);
+    const result = decideStop({ stopHookActive: false, projectDir: root, typecheck });
+    expect(typecheck.calls).toBe(0);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain(`Dipendenze mancanti (${label})`);
+    expect(result.stderr).toContain('npm ci --ignore-scripts');
+    expect(result.stderr).toContain('--prefix server');
+  });
+
+  it('node_modules vuota conta come mancante', () => {
+    installFakeDependencies();
+    rmSync(join(root, 'server', 'node_modules'), { recursive: true, force: true });
+    mkdirSync(join(root, 'server', 'node_modules'));
+    expect(decideStop({ stopHookActive: false, projectDir: root, typecheck: fakeTypecheck(true) }).stderr).toContain('Dipendenze mancanti (server/)');
+  });
+
+  it('con stop_hook_active non blocca più e avvisa la persona', () => {
+    rmSync(join(root, 'node_modules'), { recursive: true, force: true });
+    rmSync(join(root, 'server', 'node_modules'), { recursive: true, force: true });
+    const result = decideStop({ stopHookActive: true, projectDir: root, typecheck: fakeTypecheck(false) });
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout).systemMessage).toMatch(/^Dipendenze mancanti \(radice, server\/\)/);
   });
 });

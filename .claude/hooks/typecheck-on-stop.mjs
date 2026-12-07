@@ -3,6 +3,8 @@
 // - Gira solo se file .ts/.tsx, tsconfig*.json o package.json sono cambiati dall'ultimo typecheck riuscito
 //   (impronta di percorso, dimensione e data di modifica, salvata in node_modules/.cache/claude-hooks/):
 //   una risposta senza modifiche al codice non costa niente.
+// - Dipendenze mancanti (node_modules assente o senza pacchetti nella radice o in server/): niente tsc, che darebbe falsi errori
+//   di tipo; dice di installarle (di solito lo fa già l'hook SessionStart install-dependencies.mjs).
 // - Typecheck rosso: esce con 2 e passa gli errori all'agente, che continua a correggere.
 // - Contro i cicli infiniti usa `stop_hook_active` (il meccanismo di Claude Code): se l'agente è già stato fermato una
 //   volta da un hook Stop, il typecheck si rifà ma non blocca più; se è ancora rosso avvisa la persona.
@@ -13,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dependenciesMissing, PROJECT_FOLDERS } from './install-dependencies.mjs';
 
 const RELEVANT_FILE = /\.(ts|tsx)$|(^|\/)tsconfig[^/]*\.json$|(^|\/)package(-lock)?\.json$/;
 const MAX_REPORTED_LINES = 25;
@@ -65,6 +68,12 @@ function runTypecheck(projectDir) {
  * Restituisce { exitCode, stderr, stdout } da riportare a Claude Code.
  */
 export function decideStop({ stopHookActive, projectDir, fingerprint = typecheckFingerprint, typecheck = runTypecheck, statePath = join(projectDir, STATE_FILE) }) {
+  const missing = PROJECT_FOLDERS.filter(({ path }) => dependenciesMissing(join(projectDir, path))).map(({ label }) => label);
+  if (missing.length) {
+    const message = `Dipendenze mancanti (${missing.join(', ')}): typecheck non eseguito, darebbe falsi errori di tipo. Esegui npm ci --ignore-scripts --no-audit --no-fund (radice) e npm ci --ignore-scripts --prefix server --no-audit --no-fund.`;
+    if (stopHookActive) return { exitCode: 0, stderr: '', stdout: JSON.stringify({ systemMessage: message }) };
+    return { exitCode: 2, stderr: `${message}\n`, stdout: '' };
+  }
   const current = fingerprint(projectDir);
   let saved = null;
   try {

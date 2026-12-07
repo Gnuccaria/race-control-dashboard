@@ -20,6 +20,7 @@ describe('hook registrati', () => {
   it('ci sono tutti gli hook del progetto, ognuno sugli strumenti giusti', () => {
     const registered = commands.map(([event, matcher, command]) => `${event} ${matcher} ${command.match(/hooks\/([\w-]+\.mjs)/)[1]}`);
     expect(registered).toEqual([
+      'SessionStart  install-dependencies.mjs',
       'PreToolUse Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob protect-secrets.mjs',
       'PreToolUse Bash protect-main-branch.mjs',
       'PreToolUse Bash|Edit|Write|MultiEdit|NotebookEdit protect-migrations.mjs',
@@ -36,7 +37,15 @@ describe('hook registrati', () => {
 describe('permessi', () => {
   it('nessun comando senza conferma tocca produzione, segreti, tag, main o cancellazioni', () => {
     const dangerous = /deploy|--remote|secret|wrangler|tag|main|--force|-f\b|reset|clean|rm |checkout|restore|desktop:dev:online|seed|gh api|npm ci|npm install|npm run build\)/;
-    for (const rule of allow.filter((rule) => !rule.startsWith('Bash(git push'))) expect(rule).not.toMatch(dangerous);
+    for (const rule of allow.filter((rule) => !rule.startsWith('Bash(git push') && !rule.startsWith('Bash(npm ci'))) expect(rule).not.toMatch(dangerous);
+  });
+
+  it('npm ci senza conferma solo con --ignore-scripts, come nella CI, e senza aggiunte', () => {
+    // Regole esatte, senza *: niente argomenti in più (es. --ignore-scripts=false) né altri comandi.
+    expect(allow.filter((rule) => /\bnpm\s+(ci|cit|install-ci-test|i|install|add|it|install-test|rebuild)\b/.test(rule))).toEqual([
+      'Bash(npm ci --ignore-scripts --no-audit --no-fund)',
+      'Bash(npm ci --ignore-scripts --prefix server --no-audit --no-fund)',
+    ]);
   });
 
   it('i push senza conferma vanno solo sui branch claude/*', () => {

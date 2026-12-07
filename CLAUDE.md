@@ -11,7 +11,7 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 - Dettaglio di componenti, accesso e ID delle applicazioni: docs/architettura.md. Decisioni già prese: docs/decisioni/.
 
 ## Comandi
-- Installare: `npm ci` e `npm ci --prefix server`
+- Installare: lo fa da solo l'hook SessionStart a inizio sessione, se servono. A mano sempre `npm ci --ignore-scripts --no-audit --no-fund` e `npm ci --ignore-scripts --prefix server --no-audit --no-fund`, come nella CI: mai `npm ci` senza `--ignore-scripts`, mai `npm install`.
 - Tutti i controlli (lint, typecheck, test di tutto): `npm run check`
 - Solo i test: `npm run test:all`. Solo i tipi: `npm run typecheck:all`. Solo il lint: `npm run lint`
 - Un file di test dell'app o del sito: `npx vitest run <percorso>`
