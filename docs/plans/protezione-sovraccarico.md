@@ -8,7 +8,7 @@ Ordine: 1 e 2 sono indipendenti; 3 usa il codice d'errore del task 2; 4 viene do
 
 ## Task
 
-- [ ] **1 · Forma del token ed esiti negativi in memoria**
+- [x] **1 · Forma del token ed esiti negativi in memoria**
   - Obiettivo: criteri 11–13 della spec. Un token di forma non valida riceve 401 senza chiamate a Discord; `invalid-token` resta in memoria 5 minuti, `not-member` 1 minuto, `unavailable` mai.
   - File:
     - nuovo modulo in `server/src/auth/` (es. `bearerTokenShape.ts`) con la funzione pura `isPlausibleBearerToken(token)`: da 1 a 200 caratteri, `/^[A-Za-z0-9._~+/=-]+$/`;
@@ -23,6 +23,7 @@ Ordine: 1 e 2 sono indipendenti; 3 usa il codice d'errore del task 2; 4 viene do
     - `unavailable` → la richiesta dopo interroga di nuovo Discord.
   - README, sezione «Accesso e ruoli», per gli amministratori: dopo aver assegnato un ruolo nel server Discord (o dopo che un pilota è entrato nel server), l'accesso alla parte corrispondente può richiedere fino a 1 minuto. I ruoli letti dal bot restano in memoria 1 minuto, e un rifiuto per «non membro» anche.
   - Verifica: test nuovi prima rossi, poi verdi; `npm run check` verde; nessun test esistente modificato.
+  - **Test esistente cambiato per decisione di Niko**: in `server/test/guildMemberLookup.test.ts` l'asserzione `not-member` con il token `access-1` è spostata in fondo al suo test, perché il rifiuto in memoria coprirebbe i due casi `unavailable` successivi con lo stesso token. Asserzioni e Discord finto invariati.
   - Dipende da: niente.
 
 - [ ] **2 · Codice `too-many-requests` nell'app e nel sito**

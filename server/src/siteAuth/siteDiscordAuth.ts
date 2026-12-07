@@ -1,5 +1,6 @@
 import { SITE_DISCORD_CALLBACK_PATH, type SiteAuthErrorCode, type SiteSession, type SiteUserProfile } from '../../../shared/siteAuth';
 import type { Env } from '../env';
+import { isPlausibleBearerToken } from '../auth/bearerTokenShape';
 import { jsonResponse } from '../http/jsonResponse';
 import { readJsonBody } from '../http/readJsonBody';
 import { describeDiscordFailure, fetchWithDiscordRetry, hashToken } from '../discord/discordRateLimit';
@@ -192,9 +193,10 @@ function isAllowedRedirect(request: Request, redirectUri: string): boolean {
   return redirect.pathname === SITE_DISCORD_CALLBACK_PATH && redirect.search === '' && allowedOrigins.includes(redirect.origin);
 }
 
+/** Token Bearer della richiesta; null se manca o se la sua forma non può essere di Discord (401 senza chiamare Discord). */
 function readBearerToken(request: Request): string | null {
   const [scheme, token] = (request.headers.get('Authorization') ?? '').split(' ');
-  return scheme === 'Bearer' && token ? token : null;
+  return scheme === 'Bearer' && token && isPlausibleBearerToken(token) ? token : null;
 }
 
 /**

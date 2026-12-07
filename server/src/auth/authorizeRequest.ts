@@ -1,5 +1,6 @@
 import type { Env } from '../env';
 import { errorResponse } from '../http/jsonResponse';
+import { isPlausibleBearerToken } from './bearerTokenShape';
 import { type AppAccess, checkDiscordMembership, type MembershipCheck } from './discordMembership';
 
 export type MembershipChecker = (accessToken: string, env: Env) => Promise<MembershipCheck>;
@@ -28,10 +29,11 @@ export interface AuthorizedUser {
   readonly discordUserId: string;
 }
 
+/** Token Bearer della richiesta; null se manca o se la sua forma non può essere di Discord (401 senza chiamare Discord). */
 function readBearerToken(request: Request): string | null {
   const authorizationHeader = request.headers.get('Authorization') ?? '';
   const [scheme, token] = authorizationHeader.split(' ');
-  return scheme === 'Bearer' && token ? token : null;
+  return scheme === 'Bearer' && token && isPlausibleBearerToken(token) ? token : null;
 }
 
 /**
