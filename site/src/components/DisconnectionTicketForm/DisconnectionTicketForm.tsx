@@ -1,4 +1,4 @@
-import { normalizeTicketGapText, type TicketCrewOption, type TicketCrewProblem } from '@shared/disconnectionTicketRules';
+import { normalizeTicketGapText, type TicketCrewOption } from '@shared/disconnectionTicketRules';
 import { sanitizeTimestampInput } from '@shared/driverSwapRules';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog/ConfirmDialog';
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button/Button';
 import { Input } from '@/components/ui/Input/Input';
 import { Panel } from '@/components/ui/Panel/Panel';
 import { useI18n } from '@/i18n/useI18n';
-import { submitDisconnectionTicket, type TicketRequestProblem } from '../../api/disconnectionTickets';
+import { type CrewLoadProblem, submitDisconnectionTicket, type TicketRequestProblem } from '../../api/disconnectionTickets';
 import { endExpiredSiteSession, getFreshSiteAccessToken } from '../../auth/siteAuthStore';
 import { checkTicketForm, digitsOnly, EMPTY_TICKET_VALUES, type TicketFormValues } from './disconnectionTicketValues';
 import styles from './DisconnectionTicketForm.module.css';
@@ -17,7 +17,7 @@ import styles from './DisconnectionTicketForm.module.css';
 export type TicketCrewState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly crew: TicketCrewOption }
-  | { readonly status: 'problem'; readonly problem: TicketCrewProblem | 'server-outdated' | 'unavailable' };
+  | { readonly status: 'problem'; readonly problem: CrewLoadProblem };
 
 interface DisconnectionTicketFormProps {
   readonly crewState: TicketCrewState;

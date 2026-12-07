@@ -107,6 +107,7 @@ I valori dei calcolatori restano salvati sul computer: chiudere e riaprire l'app
 - La **campanella** in alto mostra le notifiche non lette: ticket di disconnessione per il Direttore Gara, proteste in esame per i Commissari Sportivi. Il clic su una notifica la segna come letta e la apre. Il numero compare anche nel titolo della finestra e sull'icona dell'app nella barra delle applicazioni.
 - Lingue: **italiano, inglese, francese e tedesco**. Di default la lingua del sistema; dalla tendina dell'icona utente si sceglie una lingua fissa.
 - **Modalità notte**: dalla stessa tendina; di default segue il sistema.
+- **Troppe richieste**: se dalla stessa rete arrivano troppe richieste in poco tempo, il server le ferma per un minuto e l'app mostra «Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.». I controlli periodici, come quello dei ticket, riprovano da soli al giro successivo.
 
 ## Il sito dei risultati
 
@@ -121,6 +122,7 @@ Si apre nel browser, nella lingua del browser (italiano, inglese, francese o ted
 - **Invia ticket di disconnessione** (quando la Direzione Gara ha aperto l'invio): posizione, distacco e giro della disconnessione. Il risultato arriva sulla pagina del ticket, che si aggiorna da sola. Al massimo 3 ticket in attesa a persona.
 - **Invia protesta**: la gara, tra quelle dei campionati del proprio equipaggio con una finestra delle proteste aperta (qualifiche o gara: lo decide l'orario di invio, e il menu lo indica accanto alla gara); lo stint (solo per le proteste di gara), giro, curva, gli altri equipaggi coinvolti, una descrizione e, se si vuole, un video (MP4, WebM o MOV, fino a 100 MB) o un link YouTube. Il video si può aggiungere anche dopo, entro 24 ore dall'invio. I video caricati si cancellano dopo 30 giorni. Al massimo 10 proteste in 24 ore a persona.
 - La **campanella del sito** avvisa quando un ticket ha il risultato o una protesta è stata decisa.
+- **Troppe richieste**: oltre ai limiti per persona (3 ticket in attesa, 10 proteste in 24 ore) c'è un limite per rete. Se dalla stessa rete arrivano troppe richieste in poco tempo, accesso, ticket e proteste mostrano «Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.»: basta aspettare un minuto. Se succede durante il rinnovo automatico dell'accesso, i dati di accesso restano nel browser e basta riaprire la pagina dopo un minuto.
 
 ## Importare gli equipaggi da un file CSV
 

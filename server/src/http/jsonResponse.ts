@@ -14,6 +14,7 @@ export type ApiErrorCode =
   | 'invalid-penalty'
   | 'invalid-ticket'
   | 'too-many-tickets'
+  | 'too-many-requests'
   | 'tickets-closed'
   | 'ticket-already-resolved'
   | 'protest-already-reviewed'

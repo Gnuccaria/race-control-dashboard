@@ -35,5 +35,5 @@ export interface SiteSession {
 }
 
 /** Errori che il server dell'accesso restituisce. */
-export type SiteAuthErrorCode = 'not-guild-member' | 'invalid-grant' | 'discord-unavailable' | 'invalid-request';
-export const SITE_AUTH_ERROR_CODES: readonly SiteAuthErrorCode[] = ['not-guild-member', 'invalid-grant', 'discord-unavailable', 'invalid-request'];
+export type SiteAuthErrorCode = 'not-guild-member' | 'invalid-grant' | 'discord-unavailable' | 'invalid-request' | 'too-many-requests';
+export const SITE_AUTH_ERROR_CODES: readonly SiteAuthErrorCode[] = ['not-guild-member', 'invalid-grant', 'discord-unavailable', 'invalid-request', 'too-many-requests'];

@@ -34,6 +34,7 @@ const ERROR_KIND_BY_SERVER_CODE: Record<string, ServerErrorKind> = {
   'not-signed-in': 'not-signed-in',
   'missing-role': 'missing-role',
   'discord-unavailable': 'discord-unavailable',
+  'too-many-requests': 'too-many-requests',
   'not-found': 'not-found',
   'invalid-ticket': 'invalid-ticket',
   'ticket-already-resolved': 'ticket-already-resolved',

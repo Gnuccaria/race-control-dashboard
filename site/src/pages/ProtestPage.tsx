@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { ToolPageHeader } from '@/components/layout/ToolPageHeader/ToolPageHeader';
 import { DiscordSignInButton } from '@/components/ui/DiscordSignInButton/DiscordSignInButton';
 import { useI18n } from '@/i18n/useI18n';
+import { crewLoadProblemOf } from '../api/disconnectionTickets';
 import { fetchMyProtests, fetchProtestForm } from '../api/protests';
 import { endExpiredSiteSession, getFreshSiteAccessToken, signInWithDiscord, useSiteAuth } from '../auth/siteAuthStore';
 import { MyProtestList } from '../components/MyProtestList/MyProtestList';
@@ -35,18 +36,7 @@ export function Component() {
         return;
       }
       if (result.isSuccess) setFormState({ status: 'ready', data: result.value });
-      else {
-        const { problem } = result;
-        setFormState({
-          status: 'problem',
-          problem: problem === 'no-crew-role' || problem === 'multiple-crew-roles' || problem === 'crew-not-found' || problem === 'bot-unavailable'
-            ? problem
-            : // 404: il server online non conosce ancora questa richiesta (non è stato ripubblicato).
-              problem === 'not-found'
-              ? 'server-outdated'
-              : 'unavailable',
-        });
-      }
+      else setFormState({ status: 'problem', problem: crewLoadProblemOf(result.problem) });
     })();
     return () => {
       isCurrent = false;
