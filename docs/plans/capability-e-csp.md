@@ -18,7 +18,7 @@ I task 1 (app) e 2–4 (sito) sono indipendenti. Il task 5 si fa solo dopo il de
   - Verifica: test nuovi prima rossi, poi verdi con `npx vitest run scripts/configGuards.test.mjs`; `npm run check` verde; nella CI verde anche `cargo test`, che parte perché cambia `src-tauri/`. Prova di Niko: punti 1 e 2 di «Prova dell'app con la capability ristretta» della spec.
   - Dipende da: niente.
 
-- [ ] **2 · Script del tema del sito in un file separato**
+- [x] **2 · Script del tema del sito in un file separato**
   - Obiettivo: criterio 9 della spec.
   - File: `site/index.html` (al posto dello script in linea, `<script src="/theme-init.js"></script>` nello stesso punto); nuovo `site/public/theme-init.js` (stesso codice e commento); test che `site/index.html` non abbia `<script>` senza `src` (in `scripts/configGuards.test.mjs` o in un test del sito).
   - Verifica: test prima rosso, poi verde; `npm run check` e `npm run site:build` verdi; `site/dist/theme-init.js` presente. Prova di Niko in `site:dev:local`: scegliere la modalità notte, ricaricare la pagina e controllare che non ci sia un lampo di tema chiaro.
