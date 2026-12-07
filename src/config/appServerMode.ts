@@ -110,7 +110,7 @@ function originOf(url: string): string | undefined {
 }
 
 /** Origini dei server consentiti dal permesso http:default della capability, Discord escluso. */
-export function capabilityServerOrigins(capability: HttpCapability): string[] {
+function capabilityServerOrigins(capability: HttpCapability): string[] {
   return capability.permissions
     .flatMap((permission) =>
       typeof permission === 'object' && permission.identifier === 'http:default' ? (permission.allow ?? []).map(({ url }) => url) : [],
@@ -128,7 +128,7 @@ export function assertServerAllowedByCapability(serverUrl: string, capability: H
   const serverOrigin = originOf(serverUrl);
   if (serverOrigin && allowedOrigins.includes(serverOrigin)) return;
   throw new Error(
-    `Avvio fermato: VITE_CREW_API_URL (${serverUrl}) non ha l'origine consentita dalla capability HTTP ` +
+    `Build o avvio fermati: VITE_CREW_API_URL (${serverUrl}) non ha l'origine consentita dalla capability HTTP ` +
       `(${allowedOrigins.join(', ') || 'nessun server'}).\n` +
       'Se il server è cambiato, aggiorna src-tauri/capabilities/default.json con una PR; altrimenti correggi\n' +
       'VITE_CREW_API_URL in .env.production o nella variabile di GitHub Actions.',

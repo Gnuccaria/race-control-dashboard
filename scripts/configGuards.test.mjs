@@ -80,7 +80,7 @@ describe('vite.config.ts e capability HTTP', () => {
   });
 
   it('lascia compilare con l\'origine giusta, anche con la / finale, un percorso o le maiuscole', async () => {
-    for (const serverUrl of [`${ALLOWED_SERVER_URL}/`, `${ALLOWED_SERVER_URL}/api`, ALLOWED_SERVER_URL.toUpperCase().replace('HTTPS', 'https')]) {
+    for (const serverUrl of [`${ALLOWED_SERVER_URL}/`, `${ALLOWED_SERVER_URL}/api`, ALLOWED_SERVER_URL.toUpperCase(), ALLOWED_SERVER_URL.toUpperCase().replace('HTTPS', 'https')]) {
       const configFactory = await loadViteConfig({ VITE_CREW_API_URL: serverUrl, VITE_APP_SERVER: '' });
       expect(() => configFactory({ command: 'build', mode: 'production' }), serverUrl).not.toThrow();
     }
