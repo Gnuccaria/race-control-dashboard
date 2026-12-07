@@ -67,11 +67,11 @@ Nessuno script, foglio di stile o font da altri domini; nessun `eval`. Gli stili
     - la pagina 429 del referto: `default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'`. Ha uno stile in linea e compare nello stesso `<object>`;
     - tutte le altre: `default-src 'none'; frame-ancestors 'none'`.
 11. Le intestazioni si aggiungono in **un solo punto**, all'uscita del gestore delle richieste, non in ogni gestore. Non sostituiscono quelle già presenti (`Cache-Control`, `ETag`, `Retry-After`, `Content-Disposition`, `X-Report-Cache`). Anche le risposte con intestazioni non modificabili ricevono le intestazioni, ricreando la `Response`.
-12. Valori e nome dell'intestazione CSP (Report-Only o bloccante) stanno in un modulo del server (es. `server/src/http/securityHeaders.ts`). Un test del server legge `site/public/_headers` e fallisce se nome dell'intestazione, CSP delle pagine, `nosniff` o `Referrer-Policy` non coincidono con quel modulo.
+12. Valori e nome dell'intestazione CSP (Report-Only o bloccante) stanno in un modulo del server (es. `server/src/http/securityHeaders.ts`), con il nome in una costante esportata (es. `CSP_HEADER_NAME`). Un test del server legge `site/public/_headers` e fallisce se nome dell'intestazione, CSP delle pagine, `nosniff` o `Referrer-Policy` non coincidono con quel modulo. Tutti i test (questo e quelli delle risposte del Worker) leggono il nome dell'intestazione CSP da quella costante e non lo scrivono mai per esteso, così il passaggio alla fase 2 non tocca nessun test.
 
 ### Fasi
 13. **Fase 1 (Report-Only)**: tutto quanto sopra con `Content-Security-Policy-Report-Only`. Niko pubblica e prova il sito online (vedi «Verifica della CSP»).
-14. **Fase 2 (bloccante)**: solo dopo che Niko ha confermato la console pulita sul sito pubblicato, il nome dell'intestazione diventa `Content-Security-Policy`, sia nel modulo del server sia in `_headers`, e i test del criterio 12 lo seguono. Le direttive cambiano solo se la fase 1 ha mostrato una violazione legittima, e ogni cambio va scritto in questa spec.
+14. **Fase 2 (bloccante)**: si passa solo quando, sul sito pubblicato in fase 1 e dopo almeno un weekend di gara, Niko ha trovato **zero avvisi CSP** in tutte le pagine dell'elenco di «Verifica della CSP» (punto 3), sia su Chrome sia su Firefox. Allora il nome dell'intestazione diventa `Content-Security-Policy`: cambiano solo la costante del modulo del server e `site/public/_headers`, nessun test (criterio 12). Le direttive cambiano solo se la fase 1 ha mostrato una violazione legittima, e ogni cambio va scritto in questa spec.
 
 ## Casi limite ed errori
 - `VITE_CREW_API_URL` con percorso, `/` finale o maiuscole: si confronta solo l'origine normalizzata da `new URL`.
@@ -112,7 +112,7 @@ Il sito con le intestazioni vere si prova solo servito da wrangler, non con Vite
    - `curl -sI` su un file di `/assets/…` (nome preso da `site/dist/assets`): stesse intestazioni;
    - `curl -sI http://127.0.0.1:8787/public/races`: CSP `default-src 'none'; frame-ancestors 'none'`;
    - `curl -sI "http://127.0.0.1:8787/public/races/1/report.pdf?lang=it"`: `frame-ancestors 'self'`, con `ETag` e `Cache-Control` invariati.
-3. Nel browser, con gli strumenti per sviluppatori aperti (console e scheda Rete, «Preserve log» attivo), passare da: pagina iniziale, una gara, il referto PDF incorporato, la modalità notte (ricaricare la pagina: nessun lampo di tema chiaro), l'accesso con Discord (applicazione di prova), un ticket, una protesta con link YouTube e una con video caricato.
+3. Nel browser, con gli strumenti per sviluppatori aperti (console e scheda Rete, «Preserve log» attivo), passare da: pagina iniziale, una gara, il referto PDF incorporato, la modalità notte (ricaricare la pagina: nessun lampo di tema chiaro), l'accesso con Discord (applicazione di prova), un ticket, una protesta con link YouTube e una con video caricato, la campanella delle notifiche (apertura dell'elenco e di una notifica), l'uscita dall'account.
 4. Come si vede che la CSP blocca o blocherebbe qualcosa:
    - fase 1: in console un avviso che comincia con `[Report Only] Refused to load …` e nomina la direttiva;
    - fase 2: in console `Refused to load … because it violates the following Content Security Policy directive: …`, e nella scheda Rete la richiesta con stato `(blocked:csp)`;
@@ -120,7 +120,7 @@ Il sito con le intestazioni vere si prova solo servito da wrangler, non con Vite
 5. Atteso: nessun avviso CSP in nessuna delle pagine del punto 3.
 
 ### Dopo la pubblicazione
-- Fase 1: Niko pubblica (`npm run deploy`, con la sua conferma) e ripete i punti 2–5 sull'indirizzo online, con Chrome, Firefox e, se possibile, Safari su un telefono. Lascia passare qualche giorno di uso reale (almeno una gara con proteste) e riguarda la console sulle pagine usate. Senza un endpoint di segnalazione, le violazioni nei browser dei piloti non si vedono: si vedono solo nelle prove di Niko.
+- Fase 1: Niko pubblica (`npm run deploy`, con la sua conferma) e ripete i punti 2–5 sull'indirizzo online, con Chrome, Firefox e, se possibile, Safari su un telefono. Dopo almeno un weekend di gara ripete il giro del punto 3 su Chrome e Firefox: è la condizione per la fase 2 (criterio 14). Senza un endpoint di segnalazione, le violazioni nei browser dei piloti non si vedono: si vedono solo nelle prove di Niko.
 - Fase 2: dopo la pubblicazione della CSP bloccante, ripetere la stessa prova. Se qualcosa non funziona: PR che ripristina temporaneamente `Content-Security-Policy-Report-Only` e nuovo deploy.
 
 ## Prova dell'app con la capability ristretta

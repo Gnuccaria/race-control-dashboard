@@ -27,23 +27,23 @@ I task 1 (app) e 2–4 (sito) sono indipendenti. Il task 5 si fa solo dopo il de
 - [ ] **3 · Intestazioni di sicurezza sulle risposte del Worker (Report-Only)**
   - Obiettivo: criteri 10–11 della spec, fase 1.
   - File:
-    - nuovo `server/src/http/securityHeaders.ts`: nome dell'intestazione CSP (fase 1: `Content-Security-Policy-Report-Only`), CSP delle pagine (criterio 7, esportata per il task 4), CSP delle risposte del Worker per rotta, `nosniff`, `Referrer-Policy`, e una funzione che aggiunge le intestazioni a una `Response` senza toccare quelle che ci sono già (ricreandola se le intestazioni non si possono modificare);
+    - nuovo `server/src/http/securityHeaders.ts`: nome dell'intestazione CSP in una costante esportata (es. `CSP_HEADER_NAME`, fase 1: `Content-Security-Policy-Report-Only`), CSP delle pagine (criterio 7, esportata per il task 4), CSP delle risposte del Worker per rotta, `nosniff`, `Referrer-Policy`, e una funzione che aggiunge le intestazioni a una `Response` senza toccare quelle che ci sono già (ricreandola se le intestazioni non si possono modificare);
     - `server/src/index.ts` o `server/src/app.ts`: applicazione all'uscita del gestore, in un solo punto;
-    - test nuovi in `server/test/`: JSON, errore 404, 304 e PDF del referto, pagina 429 del referto; per il PDF `frame-ancestors 'self'` con `ETag`, `Cache-Control` e `Content-Disposition` invariati; per la 429 anche `Retry-After` invariato.
+    - test nuovi in `server/test/`: JSON, errore 404, 304 e PDF del referto, pagina 429 del referto; per il PDF `frame-ancestors 'self'` con `ETag`, `Cache-Control` e `Content-Disposition` invariati; per la 429 anche `Retry-After` invariato. I test leggono il nome dell'intestazione CSP da `CSP_HEADER_NAME`, mai scritto per esteso (criterio 12).
   - Verifica: test prima rossi, poi verdi con `cd server && npx vitest run <file>`; `npm run check` verde; in locale (`npm run server:dev`) i `curl -sI` su `/public/races` e sul referto PDF del punto 2 di «Verifica della CSP».
   - Dipende da: niente.
 
 - [ ] **4 · File `_headers` del sito (Report-Only) e controllo di coerenza**
   - Obiettivo: criteri 6–8 e 12 della spec, fase 1.
-  - File: nuovo `site/public/_headers` (regola `/*` con le intestazioni del criterio 6 e la CSP del criterio 7, come Report-Only); test nuovo in `server/test/` che legge `../site/public/_headers` e lo confronta con `securityHeaders.ts` (nome dell'intestazione, CSP delle pagine, `nosniff`, `Referrer-Policy`).
+  - File: nuovo `site/public/_headers` (regola `/*` con le intestazioni del criterio 6 e la CSP del criterio 7, come Report-Only); test nuovo in `server/test/` che legge `../site/public/_headers` e lo confronta con `securityHeaders.ts` (nome dell'intestazione letto da `CSP_HEADER_NAME`, mai scritto per esteso; CSP delle pagine, `nosniff`, `Referrer-Policy`).
   - Verifica: test prima rosso, poi verde; `npm run check` e `npm run site:build` verdi; `site/dist/_headers` presente; in locale (`npm run site:build`, poi `npm run server:dev`) i `curl -sI` su `/`, `/gare/1` e un file di `/assets/…` mostrano le intestazioni. Prova di Niko: «Verifica della CSP → In locale», punti 3–5 (nessun avviso `[Report Only]`).
-  - Dopo l'unione (Niko, non l'agente): `npm run deploy` con la sua conferma, poi «Verifica della CSP → Dopo la pubblicazione», fase 1. L'esito (console pulita o violazioni trovate) va scritto nella PR del task 5.
+  - Dopo l'unione (Niko, non l'agente): `npm run deploy` con la sua conferma, poi «Verifica della CSP → Dopo la pubblicazione», fase 1. L'esito del giro dopo almeno un weekend di gara (avvisi trovati su Chrome e Firefox, o nessuno) va scritto nella PR del task 5.
   - Dipende da: task 2 (altrimenti lo script in linea genera avvisi) e task 3 (modulo `securityHeaders.ts`).
 
 - [ ] **5 · CSP bloccante**
   - Obiettivo: criterio 14 della spec.
-  - Prerequisito: Niko ha confermato la console pulita sul sito pubblicato in fase 1. Se ci sono state violazioni legittime, prima si aggiorna la spec (criterio 7) con Niko.
-  - File: `server/src/http/securityHeaders.ts` e `site/public/_headers` (nome dell'intestazione `Content-Security-Policy`); test del task 3 e 4 che controllano il nome dell'intestazione aggiornati alla fase 2. È un cambio previsto dalla spec, non un test modificato per farlo passare: va detto nella PR.
+  - Prerequisito (criterio 14): sul sito pubblicato in fase 1, dopo almeno un weekend di gara, Niko ha trovato zero avvisi CSP in tutte le pagine dell'elenco di «Verifica della CSP» (punto 3), su Chrome e su Firefox. Se ci sono state violazioni legittime, prima si aggiorna la spec (criterio 7) con Niko.
+  - File: solo la costante `CSP_HEADER_NAME` in `server/src/http/securityHeaders.ts` e il nome dell'intestazione in `site/public/_headers` (`Content-Security-Policy`). Nessun test cambia: leggono tutti la costante, e il test di coerenza fallisce se si aggiorna solo uno dei due file.
   - Chiusura: spuntare in `docs/plans/setup-workflow.md`, Fase 9, la casella «Capability HTTP ristretta e intestazioni di sicurezza del sito», nello stesso commit. Aggiungere al `docs/plans/backlog.md` i suggerimenti fuori ambito della spec (altre intestazioni).
   - Verifica: `npm run check` e `npm run site:build` verdi; in locale i `curl -sI` mostrano `Content-Security-Policy`, e il giro del punto 3 di «Verifica della CSP» non mostra righe `(blocked:csp)`. Dopo l'unione Niko pubblica e ripete la prova online.
   - Dipende da: task 4 pubblicato e confermato.
