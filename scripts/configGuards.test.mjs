@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { NPM_CI_ARGS } from '../.claude/hooks/install-dependencies.mjs';
+import { THEME_PREFERENCE_STORAGE_KEY } from '../src/features/theme/themePreferenceStore.ts';
 
 // Percorsi relativi a questa cartella (in jsdom new URL(…, import.meta.url) non dà un URL file:).
 const readText = (path) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), path), 'utf8');
@@ -151,7 +152,7 @@ describe('site/index.html', () => {
 
   it('theme-init.js applica la modalità notte salvata con la stessa chiave dell\'app', () => {
     const themeInit = readText('../site/public/theme-init.js');
-    expect(themeInit).toContain('\'app:theme-preference\'');
+    expect(themeInit).toContain(`'${THEME_PREFERENCE_STORAGE_KEY}'`);
     expect(themeInit).toContain('document.documentElement.dataset.theme');
   });
 });
