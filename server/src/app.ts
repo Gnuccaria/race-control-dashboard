@@ -6,6 +6,7 @@ import { createCrewHandlers } from './crews/crewHandlers';
 import type { Env } from './env';
 import { errorResponse, jsonResponse } from './http/jsonResponse';
 import { checkRateLimit } from './http/rateLimit';
+import { withSecurityHeaders } from './http/securityHeaders';
 import { createPenaltyHandlers } from './penalties/penaltyHandlers';
 import { publicRaceHandlers } from './public/publicRaceHandlers';
 import { createRaceHandlers } from './races/raceHandlers';
@@ -78,7 +79,8 @@ async function logErrorResponse(request: Request, response: Response): Promise<v
  *   GET /public/disconnection-tickets/availability   (sito: invio dei ticket aperto o chiuso)
  *   GET /public/protests/form · /mine · /:id · /:id/video   POST /public/protests   PUT /public/protests/:id/video · /:id/youtube   (proteste dal sito)
  *   GET /protests · /protests/:id · /protests/:id/video   PUT /protests/:id/review   (proteste nell'app, Commissari Sportivi)
- * Prima di instradare si controlla il limite di frequenza per IP del gruppo della rotta (http/rateLimit.ts).
+ * Prima di instradare si controlla il limite di frequenza per IP del gruppo della rotta (http/rateLimit.ts);
+ * all'uscita ogni risposta riceve le intestazioni di sicurezza (http/securityHeaders.ts).
  * La verifica Discord, le chiamate a Discord dell'accesso al sito e lo scaricamento dei siti di vetture e tracciati sono iniettabili per i test.
  */
 export function createApp(checkMembership?: MembershipChecker, discordFetch?: DiscordFetch, carSourceFetch?: SourceFetch) {
@@ -233,7 +235,7 @@ export function createApp(checkMembership?: MembershipChecker, discordFetch?: Di
     return itemHandler ? itemHandler(request, env, Number(itemIdText)) : methodNotAllowed();
   }
 
-  return async function handleRequest(request: Request, env: Env): Promise<Response> {
+  async function respond(request: Request, env: Env): Promise<Response> {
     let response: Response;
     try {
       // Limite di frequenza prima di tutto: una richiesta oltre la soglia non verifica il token e non chiama Discord.
@@ -245,5 +247,10 @@ export function createApp(checkMembership?: MembershipChecker, discordFetch?: Di
     // Ogni risposta d'errore finisce nei log (npx wrangler tail) con il suo codice, per capire cosa ha visto l'app.
     if (response.status >= 400) await logErrorResponse(request, response);
     return response;
+  }
+
+  // Intestazioni di sicurezza in un solo punto, su ogni risposta del Worker (compresi 429 e 500).
+  return async function handleRequest(request: Request, env: Env): Promise<Response> {
+    return withSecurityHeaders(request, await respond(request, env));
   };
 }

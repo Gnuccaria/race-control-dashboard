@@ -24,7 +24,7 @@ I task 1 (app) e 2–4 (sito) sono indipendenti. Il task 5 si fa solo dopo il de
   - Verifica: test prima rosso, poi verde; `npm run check` e `npm run site:build` verdi; `site/dist/theme-init.js` presente. Prova di Niko in `site:dev:local`: scegliere la modalità notte, ricaricare la pagina e controllare che non ci sia un lampo di tema chiaro.
   - Dipende da: niente.
 
-- [ ] **3 · Intestazioni di sicurezza sulle risposte del Worker (Report-Only)**
+- [x] **3 · Intestazioni di sicurezza sulle risposte del Worker (Report-Only)**
   - Obiettivo: criteri 10–11 della spec, fase 1.
   - File:
     - nuovo `server/src/http/securityHeaders.ts`: nome dell'intestazione CSP in una costante esportata (es. `CSP_HEADER_NAME`, fase 1: `Content-Security-Policy-Report-Only`), CSP delle pagine (criterio 7, esportata per il task 4), CSP delle risposte del Worker per rotta, `nosniff`, `Referrer-Policy`, e una funzione che aggiunge le intestazioni a una `Response` senza toccare quelle che ci sono già (ricreandola se le intestazioni non si possono modificare);
