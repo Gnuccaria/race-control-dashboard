@@ -21,6 +21,7 @@ Ordine: 1 e 2 sono indipendenti; 3 usa il codice d'errore del task 2; 4 viene do
     - due richieste con lo stesso token rifiutato (401 di Discord, e token di un'altra applicazione) → una sola serie di chiamate a Discord; dopo 5 minuti (orologio finto di vitest) Discord si interroga di nuovo;
     - `not-member` → memorizzato 1 minuto, poi di nuovo interrogato;
     - `unavailable` → la richiesta dopo interroga di nuovo Discord.
+  - README, sezione «Accesso e ruoli», per gli amministratori: dopo aver assegnato un ruolo nel server Discord (o dopo che un pilota è entrato nel server), l'accesso alla parte corrispondente può richiedere fino a 1 minuto. I ruoli letti dal bot restano in memoria 1 minuto, e un rifiuto per «non membro» anche.
   - Verifica: test nuovi prima rossi, poi verdi; `npm run check` verde; nessun test esistente modificato.
   - Dipende da: niente.
 
@@ -42,9 +43,10 @@ Ordine: 1 e 2 sono indipendenti; 3 usa il codice d'errore del task 2; 4 viene do
   - Dipende da: niente.
 
 - [ ] **3 · Limiti di frequenza nel server**
-  - Obiettivo: criteri 1–6, 22–23. Tre limiti per IP, applicati prima di instradare; 429 JSON, o pagina HTML per il referto; se il limitatore manca o dà errore, la richiesta passa.
+  - Obiettivo: criteri 1–6, 22–23. Quattro limiti per IP: tre applicati prima di instradare, uno sulle sole verifiche che chiamano Discord. 429 JSON, o pagina HTML per il referto. Se il limitatore manca o dà errore, la richiesta passa. La chiave è solo `CF-Connecting-IP`.
   - File:
-    - `server/wrangler.jsonc` e `server/wrangler.local.jsonc`: `ratelimits` con `RATE_LIMIT_TOKEN_ROUTES` (1001, 120/60 s), `RATE_LIMIT_SITE_SIGN_IN` (1002, 10/60 s), `RATE_LIMIT_RACE_REPORT` (1003, 20/60 s), identici nei due file;
+    - `server/wrangler.jsonc` e `server/wrangler.local.jsonc`: `ratelimits` con `RATE_LIMIT_TOKEN_ROUTES` (1001, 1200/60 s), `RATE_LIMIT_SITE_SIGN_IN` (1002, 10/60 s), `RATE_LIMIT_RACE_REPORT` (1003, 20/60 s), `RATE_LIMIT_DISCORD_CHECKS` (1004, 60/60 s), identici nei due file;
+    - `server/src/discord/guildMemberLookup.ts`: in `lookupGuildMember`, dopo le memorie (esiti riusciti di chi la chiama ed esiti negativi del task 1) e prima di `checkTokenApplication`, il controllo di `RATE_LIMIT_DISCORD_CHECKS`. Limitatore e IP arrivano da chi la chiama: `checkDiscordMembership` (app, tramite `checkMembershipWithDiscord` in `authorizeRequest.ts`) e `fetchSiteMember` (sito). Nuovo esito `rate-limited`, tradotto in 429 `too-many-requests` da `authorizeRequest` e dall'accesso al sito; non si memorizza;
     - `server/src/env.ts`: binding facoltativi con un'interfaccia minima `RateLimiter { limit(options: { key: string }): Promise<{ success: boolean }> }`;
     - nuovo `server/src/http/rateLimit.ts`: `rateLimitGroupOf(method, pathname)` (elenchi «accesso al sito», «referto», «nessun limite»; tutto il resto è «rotte con token») e `checkRateLimit(request, env)`, che restituisce `null` oppure la risposta 429; `try/catch` attorno a `limit()` con avviso nei log;
     - `server/src/app.ts`: in `handleRequest`, prima di `route`, il controllo del limite;
@@ -52,13 +54,15 @@ Ordine: 1 e 2 sono indipendenti; 3 usa il codice d'errore del task 2; 4 viene do
   - Test (nuovi, con un limitatore finto in memoria nell'`Env` dei test):
     - catalogo: per ogni rotta di `server/test/support/routeCatalog.ts` il gruppo atteso (tabella della spec); un percorso inventato → «rotte con token»;
     - con il limitatore finto «sempre superato»: ogni rotta limitata → 429 (`too-many-requests` con `Retry-After: 60`, o pagina HTML per il referto) e il Discord finto mai chiamato; le rotte senza limite rispondono come oggi;
-    - con il limitatore finto che conta: 120 richieste ok, la 121ª 429; un altro IP non è toccato; un altro gruppo dello stesso IP non è toccato;
+    - con il limitatore finto che conta: 1200 richieste ok, la 1201ª 429; un altro IP non è toccato; un altro gruppo dello stesso IP non è toccato;
+    - **chiave del limite** (criterio 5): con `CF-Connecting-IP` fisso, aggiungere o cambiare `X-Forwarded-For` (anche con più indirizzi), `X-Real-IP`, `True-Client-IP` o `Forwarded` non cambia la chiave registrata dal limitatore finto, e le richieste continuano a sommarsi sullo stesso contatore; senza `CF-Connecting-IP` ma con quelle intestazioni la chiave è quella comune;
+    - quarto limite, con il Discord finto: 60 token diversi di forma valida non in memoria → 60 verifiche; il 61° → 429 `too-many-requests` senza chiamate a Discord, sia per l'app sia per il sito; un token già in memoria (riuscito o rifiutato) risponde come prima senza consumare il limite; `RATE_LIMIT_DISCORD_CHECKS` assente o in errore → la verifica parte;
     - binding assente → nessun limite; `limit()` che lancia un errore → la richiesta passa;
     - pagina HTML del referto nelle 4 lingue e in italiano senza `?lang`;
     - `localWranglerConfig.test.ts` resta verde senza modifiche (i `ratelimits` non toccano i bucket); aggiungere un test nuovo: `ratelimits` uguali nei due file.
   - Seguire la checklist di `/nuovo-endpoint` per errori, catalogo e test.
   - README e `docs/architettura.md` (sezione Server): i limiti e le soglie.
-  - Verifica: test prima rossi, poi verdi; `npm run check` verde; prova locale 1, 2 e 4 della spec (comandi sotto).
+  - Verifica: test prima rossi, poi verdi; `npm run check` verde; prove locali 1, 1b, 2 e 4 (comandi sotto).
   - Dipende da: task 2.
 
 - [ ] **4 · Cache del referto su R2 con ETag**
@@ -86,10 +90,16 @@ Ordine: 1 e 2 sono indipendenti; 3 usa il codice d'errore del task 2; 4 viene do
 
 Con `npm run server:dev` avviato (e `npm run seed:local`). Il token `!!!` ha una forma non valida: il server risponde senza chiamare Discord.
 
-Prova 1, limite sulle rotte con token (attese circa 120 risposte 401, poi 429):
+Prova 1, limite sulle rotte con token (attese circa 1200 risposte 401, poi 429). Le richieste partono 20 alla volta, così le 1205 stanno tutte nella stessa finestra di 60 s anche verso il server online:
 
 ```bash
-for i in $(seq 1 125); do curl -s -o /dev/null -w "%{http_code}\n" -H 'Authorization: Bearer !!!' http://127.0.0.1:8787/crews; done | sort | uniq -c
+seq 1 1205 | xargs -P 20 -I{} curl -s -o /dev/null -w "%{http_code}\n" -H 'Authorization: Bearer !!!' http://127.0.0.1:8787/crews | sort | uniq -c
+```
+
+Prova 1b, limite delle verifiche verso Discord, dopo un minuto di pausa dalla prova 1. Sono token di forma valida, tutti diversi e inventati: attese 60 risposte 401, poi 429. Le prime 60 chiamano davvero Discord, una ciascuna:
+
+```bash
+for i in $(seq 1 65); do curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer prova-locale-$i-abcdefghijklmnop" http://127.0.0.1:8787/crews; done | sort | uniq -c
 ```
 
 Prova 2, limite sull'accesso al sito (attese 10 risposte 204, poi 429):
