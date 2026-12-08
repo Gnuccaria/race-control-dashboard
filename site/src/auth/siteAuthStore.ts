@@ -311,12 +311,15 @@ export type SiteAccessTokenResult =
 const SIGNED_OUT: SiteAccessTokenResult = { status: 'signed-out' };
 const ready = (accessToken: string): SiteAccessTokenResult => ({ status: 'ready', accessToken });
 
+/** Token per le richieste che lo richiedono, rinnovato se scade entro 5 minuti; non cambia lo stato per un problema passeggero. */
 export async function getSiteAccessToken(): Promise<SiteAccessTokenResult> {
   if (state.status !== 'signed-in') return SIGNED_OUT;
   const tokens = readStorage<StoredTokens>(localStorage, TOKENS_STORAGE_KEY);
   if (!tokens) return SIGNED_OUT;
   if (tokens.expiresAt - Date.now() > REQUEST_REFRESH_MARGIN_MS) return ready(tokens.accessToken);
   const outcome = await renewSession(tokens);
+  // Uscito mentre si aspettava il rinnovo (in questa scheda): niente token, neppure il vecchio.
+  if (state.status !== 'signed-in') return SIGNED_OUT;
   switch (outcome.kind) {
     case 'renewed':
     case 'renewed-elsewhere':

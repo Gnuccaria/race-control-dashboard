@@ -878,6 +878,31 @@ describe('token per le richieste con l\'esito (getSiteAccessToken)', () => {
     expect(readTokens()).toEqual(storedTokens(-MINUTE));
   });
 
+  it('token che scade tra un millesimo di secondo: ancora valido, quindi ready con il vecchio', async () => {
+    const store = await signedInStore(1);
+    fakeServer({ refresh: [serverError(503, 'discord-unavailable')] });
+    expect(await store.getSiteAccessToken()).toEqual({ status: 'ready', accessToken: 'old-access' });
+  });
+
+  it('uscito mentre si aspettava il rinnovo: signed-out, anche se il vecchio token sarebbe ancora valido', async () => {
+    const store = await signedInStore(2 * MINUTE);
+    fakeServer({ refresh: [HANGING] });
+    const tokenRequest = store.getSiteAccessToken();
+    store.endExpiredSiteSession();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await tokenRequest).toEqual({ status: 'signed-out' });
+    expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'invalid-grant' });
+  });
+
+  it('durante la pausa un\'altra scheda ha salvato token nuovi: ready con quelli, senza richieste', async () => {
+    const store = await signedInStore(-MINUTE);
+    const server = fakeServer({ refresh: [serverError(503, 'discord-unavailable')] });
+    await store.getSiteAccessToken();
+    saveTokens(tokensFromOtherTab);
+    expect(await store.getSiteAccessToken()).toEqual({ status: 'ready', accessToken: 'other-access' });
+    expect(server.endpoints()).toEqual(['refresh']);
+  });
+
   it('token che scade proprio adesso: è già scaduto, quindi unavailable', async () => {
     const store = await signedInStore(0);
     fakeServer({ refresh: [serverError(503, 'discord-unavailable')] });
@@ -885,7 +910,7 @@ describe('token per le richieste con l\'esito (getSiteAccessToken)', () => {
   });
 });
 
-describe('rinnovo senza risposta durante l\'uso', () => {
+describe('rinnovo senza risposta (tempo massimo)', () => {
   it('token ancora valido: a 15 s ready con il vecchio token, entrato, e parte la pausa', async () => {
     const store = await signedInStore(2 * MINUTE);
     const server = fakeServer({ refresh: [HANGING] });
@@ -909,7 +934,7 @@ describe('rinnovo senza risposta durante l\'uso', () => {
     expect(server.endpoints()).toEqual(['refresh']);
   });
 
-  it('tempo scaduto mentre si legge la risposta: esito come discord-unavailable', async () => {
+  it('all\'apertura, tempo scaduto mentre si legge la risposta: esito come discord-unavailable', async () => {
     const store = await loadStore();
     saveTokens(storedTokens(-MINUTE));
     vi.stubGlobal(
@@ -963,7 +988,7 @@ describe('pausa dopo un rinnovo passeggero', () => {
     expect(server.endpoints()).toEqual(['refresh']);
   });
 
-  it('un rinnovo riuscito dopo la pausa la azzera: un nuovo token in scadenza si rinnova subito', async () => {
+  it('dopo la pausa un rinnovo riuscito, e poi un nuovo token in scadenza si rinnova subito', async () => {
     const store = await signedInStore(-MINUTE);
     const server = fakeServer({
       refresh: [serverError(503, 'discord-unavailable'), ok(renewedSession), ok({ ...renewedSession, accessToken: 'newer-access', refreshToken: 'newer-refresh' })],
