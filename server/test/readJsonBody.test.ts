@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readJsonBody, RequestBodyTooLargeError } from '../src/http/readJsonBody';
+import { readJsonBody, readJsonBodyOrNull, RequestBodyTooLargeError } from '../src/http/readJsonBody';
 
 const URL_UNDER_TEST = 'https://race-control-api.test/crews';
 const encoder = new TextEncoder();
@@ -31,8 +31,9 @@ function streamRequest(stream: ReadableStream<Uint8Array>, headers: Record<strin
   return new Request(URL_UNDER_TEST, { method: 'POST', body: stream, duplex: 'half', headers } as RequestInit);
 }
 
+/** Corpo di testo con il suo Content-Length (Node non lo aggiunge da solo a una Request). */
 function textRequest(body: string, headers: Record<string, string> = {}) {
-  return new Request(URL_UNDER_TEST, { method: 'POST', body, headers });
+  return new Request(URL_UNDER_TEST, { method: 'POST', body, headers: { 'Content-Length': String(encoder.encode(body).byteLength), ...headers } });
 }
 
 describe('readJsonBody', () => {
@@ -111,5 +112,36 @@ describe('readJsonBody', () => {
   it('decodifica UTF-8 non valido con il carattere di sostituzione, come request.text()', async () => {
     const invalidUtf8 = new Uint8Array([0x22, 0xff, 0x22]);
     await expect(readJsonBody(new Request(URL_UNDER_TEST, { method: 'POST', body: invalidUtf8 }), 100)).resolves.toBe('�');
+  });
+
+  it('accetta un Content-Length uguale al limite e rifiuta subito quello di un byte in più', async () => {
+    const exact = JSON.stringify({ text: 'x'.repeat(40) });
+    const accepted = countingStream([exact]);
+    await expect(readJsonBody(streamRequest(accepted.stream, { 'Content-Length': String(exact.length) }), exact.length)).resolves.toEqual({ text: 'x'.repeat(40) });
+    const rejected = countingStream([exact]);
+    await expect(readJsonBody(streamRequest(rejected.stream, { 'Content-Length': String(exact.length + 1) }), exact.length)).rejects.toBeInstanceOf(RequestBodyTooLargeError);
+    expect(rejected.counters.pulls).toBe(0);
+  });
+
+  it('un errore dello stream non è un corpo troppo grande: readJsonBodyOrNull lo trasforma in null, come prima', async () => {
+    const failing = () =>
+      streamRequest(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            controller.error(new Error('connessione interrotta'));
+          },
+        }),
+      );
+    const readError = await readJsonBody(failing(), 100).catch((error: unknown) => error);
+    expect(readError).toBeInstanceOf(Error);
+    expect(readError).not.toBeInstanceOf(RequestBodyTooLargeError);
+    await expect(readJsonBodyOrNull(failing(), 100)).resolves.toBeNull();
+  });
+
+  it('readJsonBodyOrNull lascia passare il corpo troppo grande e, come readJsonBody, undefined per il JSON non valido', async () => {
+    await expect(readJsonBodyOrNull(textRequest('x'.repeat(101)), 100)).rejects.toBeInstanceOf(RequestBodyTooLargeError);
+    await expect(readJsonBodyOrNull(streamRequest(countingStream(['x'.repeat(80), 'x'.repeat(80)]).stream), 100)).rejects.toBeInstanceOf(RequestBodyTooLargeError);
+    await expect(readJsonBodyOrNull(textRequest('{non json'), 100)).resolves.toBeUndefined();
+    await expect(readJsonBodyOrNull(textRequest('{"ok":true}'), 100)).resolves.toEqual({ ok: true });
   });
 });

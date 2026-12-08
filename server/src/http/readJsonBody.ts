@@ -39,7 +39,8 @@ export async function readJsonBody(request: Request, maxBytes = MAX_REQUEST_BODY
     if (done) break;
     totalBytes += value.byteLength;
     if (totalBytes > maxBytes) {
-      await reader.cancel();
+      // L'esito resta il 413 anche se l'annullamento dello stream non riesce.
+      await reader.cancel().catch(() => undefined);
       throw new RequestBodyTooLargeError();
     }
     chunks.push(value);

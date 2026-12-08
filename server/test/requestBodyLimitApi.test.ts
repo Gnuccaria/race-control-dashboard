@@ -37,7 +37,7 @@ describe('corpo delle richieste oltre il limite', () => {
     const oversized = JSON.stringify({ code: 'code-member', codeVerifier: 'x'.repeat(5000), redirectUri: `${SITE}/accesso/discord` });
 
     const declared = await handleRequest(
-      new Request(`${SITE}/public/discord/session`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SITE }, body: oversized }),
+      new Request(`${SITE}/public/discord/session`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': String(new TextEncoder().encode(oversized).byteLength), Origin: SITE }, body: oversized }),
       env,
     );
     expect(declared.status).toBe(413);

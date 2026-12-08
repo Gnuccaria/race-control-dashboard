@@ -25,14 +25,14 @@ const ITALIAN_GREETINGS: Record<DayPeriod, readonly Greeting[]> = {
   ],
 };
 
+/** Corpo della richiesta oltre il limite (413 request-too-large): stesso testo nell'app e nei moduli del sito. */
+const REQUEST_TOO_LARGE_TEXT = 'Il contenuto inviato è troppo grande: accorcialo e riprova.';
+
 /**
  * Catalogo di riferimento: definisce la forma del tipo Messages.
  * Gli altri cataloghi devono avere esattamente le stesse chiavi (lo verifica TypeScript).
  * I testi con parti variabili sono funzioni: tipizzate e libere di riordinare le parole per lingua.
  */
-/** Corpo della richiesta oltre il limite (413 request-too-large): stesso testo nell'app e nei moduli del sito. */
-const REQUEST_TOO_LARGE_TEXT = 'Il contenuto inviato è troppo grande: accorcialo e riprova.';
-
 export const it = {
   app: {
     skipToContent: 'Vai al contenuto',
