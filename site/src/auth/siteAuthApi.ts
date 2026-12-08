@@ -18,7 +18,7 @@ async function callSiteAuth<Value>(path: string, init: RequestInit): Promise<Sit
   try {
     response = await fetch(`${API_BASE_URL}/public/discord/${path}`, { ...init, headers: { Accept: 'application/json', ...init.headers } });
   } catch (requestError) {
-    // La richiesta al server del sito non è arrivata o è stata interrotta (non è una risposta di Discord).
+    // La richiesta al server del sito non è arrivata o è stata interrotta, anche dal tempo massimo (non è una risposta di Discord).
     console.warn(`Richiesta di accesso /public/discord/${path} non riuscita`, requestError);
     return { isSuccess: false, errorCode: 'discord-unavailable' };
   }
@@ -37,7 +37,9 @@ const postJson = (body: unknown): RequestInit => ({ method: 'POST', headers: { '
 export const startSiteSession = (code: string, codeVerifier: string, redirectUri: string) =>
   callSiteAuth<SiteSession>('session', postJson({ code, codeVerifier, redirectUri }));
 
-export const refreshSiteSession = (refreshToken: string) => callSiteAuth<SiteSession>('refresh', postJson({ refreshToken }));
+/** Rinnovo dei token; signal permette di interromperlo (es. se il server non risponde entro il tempo massimo). */
+export const refreshSiteSession = (refreshToken: string, signal?: AbortSignal) =>
+  callSiteAuth<SiteSession>('refresh', { ...postJson({ refreshToken }), signal });
 
 export const fetchSiteProfile = async (accessToken: string): Promise<SiteAuthResult<SiteUserProfile>> => {
   const result = await callSiteAuth<{ profile: SiteUserProfile }>('me', { headers: { Authorization: `Bearer ${accessToken}` } });

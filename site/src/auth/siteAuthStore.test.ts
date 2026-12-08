@@ -31,13 +31,17 @@ interface FakeReply {
 const ok = (body: unknown): FakeReply => ({ status: 200, body });
 const serverError = (status: number, code: string): FakeReply => ({ status, body: { error: { code } } });
 const NETWORK_FAILURE = 'network-failure';
+/** Risposta che non arriva mai: la richiesta finisce solo se viene interrotta con il suo AbortSignal. */
+const HANGING = 'hanging';
 
 /** Richieste a endpoint senza risposte previste: il test fallisce nominandole (anche se nel frattempo scade). */
 let unexpectedRequests: string[] = [];
 
 /** Risposte in coda per ogni endpoint (l'ultima si ripete); le richieste ricevute si registrano. */
-function fakeServer(replies: Partial<Record<Endpoint, readonly (FakeReply | typeof NETWORK_FAILURE)[]>>, onRequest?: (endpoint: Endpoint) => void) {
+function fakeServer(replies: Partial<Record<Endpoint, readonly (FakeReply | typeof NETWORK_FAILURE | typeof HANGING)[]>>, onRequest?: (endpoint: Endpoint) => void) {
   const requests: { endpoint: Endpoint; method: string; authorization: string | null; body: unknown }[] = [];
+  /** Segnale di interruzione di ogni richiesta, nello stesso ordine di requests. */
+  const signals: (AbortSignal | null)[] = [];
   const queues = new Map(Object.entries(replies).map(([endpoint, list]) => [endpoint, [...list]]));
   vi.stubGlobal(
     'fetch',
@@ -45,6 +49,7 @@ function fakeServer(replies: Partial<Record<Endpoint, readonly (FakeReply | type
       const endpoint = url.replace('/public/discord/', '') as Endpoint;
       const headers = new Headers(init.headers);
       requests.push({ endpoint, method: init.method ?? 'GET', authorization: headers.get('Authorization'), body: init.body ? JSON.parse(init.body as string) : null });
+      signals.push(init.signal ?? null);
       onRequest?.(endpoint);
       const queue = queues.get(endpoint) ?? [];
       const reply = queue[0];
@@ -54,11 +59,16 @@ function fakeServer(replies: Partial<Record<Endpoint, readonly (FakeReply | type
       }
       if (queue.length > 1) queue.shift();
       if (reply === NETWORK_FAILURE) return Promise.reject(new TypeError('Failed to fetch'));
+      if (reply === HANGING) {
+        return new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new DOMException('Richiesta interrotta', 'AbortError')));
+        });
+      }
       if (reply.status === 204) return Promise.resolve(new Response(null, { status: 204 }));
       return Promise.resolve(new Response(reply.body === undefined ? '' : JSON.stringify(reply.body), { status: reply.status }));
     }),
   );
-  return { requests, endpoints: () => requests.map((request) => request.endpoint) };
+  return { requests, signals, endpoints: () => requests.map((request) => request.endpoint) };
 }
 
 const readTokens = () => JSON.parse(localStorage.getItem(TOKENS_KEY) ?? 'null') as unknown;
@@ -108,6 +118,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  Reflect.deleteProperty(navigator, 'locks');
   expect(unexpectedRequests, 'richieste inattese').toEqual([]);
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -514,12 +525,12 @@ describe('token per le richieste (getFreshSiteAccessToken)', () => {
     expect(readTokens()).toEqual(storedTokens(MINUTE));
   });
 
-  it('due richieste insieme con il token in scadenza: due rinnovi con lo stesso token di rinnovo (SOSPETTO)', async () => {
+  it('due richieste insieme con il token in scadenza: un solo rinnovo, entrambe ricevono il nuovo token', async () => {
     const store = await signedInStore(MINUTE);
     const server = fakeServer({ refresh: [ok(renewedSession)] });
     const tokens = await Promise.all([store.getFreshSiteAccessToken(), store.getFreshSiteAccessToken()]);
     expect(tokens).toEqual(['new-access', 'new-access']);
-    expect(server.requests.map((request) => request.body)).toEqual([{ refreshToken: 'old-refresh' }, { refreshToken: 'old-refresh' }]);
+    expect(server.requests.map((request) => request.body)).toEqual([{ refreshToken: 'old-refresh' }]);
   });
 
   it('archiviazione del browser non disponibile: entra, ma le richieste non hanno token (SOSPETTO)', async () => {
@@ -554,5 +565,175 @@ describe('sessione scaduta e notifiche dello stato', () => {
     expect(result.current).toEqual({ status: 'signed-in', profile: PROFILE });
     act(() => store.endExpiredSiteSession());
     expect(result.current).toEqual({ status: 'signed-out', errorCode: 'invalid-grant' });
+  });
+});
+
+const LOCK_NAME = 'race-control-site-discord-refresh';
+
+/**
+ * navigator.locks finto (jsdom non ha la Web Locks API): concede un blocco per nome alla volta, in ordine.
+ * beforeGrant gira ogni volta che il blocco viene concesso, prima della funzione: simula un'altra scheda che ha
+ * appena finito il suo turno. Con failRequest la richiesta del blocco rifiuta senza eseguire la funzione.
+ */
+function installFakeLocks(options: { readonly beforeGrant?: () => void; readonly failRequest?: boolean } = {}) {
+  const waiting: (() => void)[] = [];
+  const names: string[] = [];
+  const tokensAtRelease: unknown[] = [];
+  let isHeld = false;
+  const request = vi.fn((name: string, callback: () => unknown) => {
+    names.push(name);
+    if (options.failRequest) return Promise.reject(new DOMException('Blocco non disponibile', 'SecurityError'));
+    return new Promise((resolve, reject) => {
+      const grant = () => {
+        isHeld = true;
+        options.beforeGrant?.();
+        void Promise.resolve()
+          .then(callback)
+          .then(resolve, reject)
+          .finally(() => {
+            tokensAtRelease.push(readTokens());
+            isHeld = false;
+            waiting.shift()?.();
+          });
+      };
+      if (isHeld) waiting.push(grant);
+      else grant();
+    });
+  });
+  Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+  return { request, names, tokensAtRelease, isHeld: () => isHeld };
+}
+
+const tokensFromOtherTab = { accessToken: 'other-access', refreshToken: 'other-refresh', expiresAt: NOW + 7 * DAY };
+
+describe('un solo rinnovo alla volta', () => {
+  it('tre richieste insieme nella stessa scheda: un solo rinnovo, stesso token per tutte', async () => {
+    const store = await signedInStore(MINUTE);
+    const locks = installFakeLocks();
+    const server = fakeServer({ refresh: [ok(renewedSession)] });
+    const tokens = await Promise.all([store.getFreshSiteAccessToken(), store.getFreshSiteAccessToken(), store.getFreshSiteAccessToken()]);
+    expect(tokens).toEqual(['new-access', 'new-access', 'new-access']);
+    expect(server.endpoints()).toEqual(['refresh']);
+    expect(locks.names).toEqual([LOCK_NAME]);
+  });
+
+  it('apertura e richiesta contemporanee: un solo rinnovo', async () => {
+    const store = await signedInStore(MINUTE);
+    installFakeLocks();
+    const server = fakeServer({ refresh: [ok(renewedSession)] });
+    const [, token] = await Promise.all([store.restoreSiteSession(), store.getFreshSiteAccessToken()]);
+    expect(token).toBe('new-access');
+    expect(server.endpoints()).toEqual(['refresh']);
+    expect(currentState(store)).toEqual({ status: 'signed-in', profile: RENEWED_PROFILE });
+  });
+
+  it('il rinnovo parte con il blocco tenuto e i nuovi token sono salvati prima di lasciarlo', async () => {
+    const store = await signedInStore(MINUTE);
+    const locks = installFakeLocks();
+    let wasHeldDuringRequest = false;
+    fakeServer({ refresh: [ok(renewedSession)] }, () => {
+      wasHeldDuringRequest = locks.isHeld();
+    });
+    expect(await store.getFreshSiteAccessToken()).toBe('new-access');
+    expect(wasHeldDuringRequest).toBe(true);
+    expect(locks.tokensAtRelease).toEqual([{ accessToken: 'new-access', refreshToken: 'new-refresh', expiresAt: renewedSession.expiresAt }]);
+  });
+
+  it('un\'altra scheda ha già rinnovato mentre si aspettava il blocco: nessun rinnovo, si usano i suoi token', async () => {
+    const store = await signedInStore(MINUTE);
+    installFakeLocks({ beforeGrant: () => saveTokens(tokensFromOtherTab) });
+    const server = fakeServer({});
+    expect(await store.getFreshSiteAccessToken()).toBe('other-access');
+    expect(server.requests).toEqual([]);
+    expect(readTokens()).toEqual(tokensFromOtherTab);
+    expect(currentState(store)).toEqual({ status: 'signed-in', profile: PROFILE });
+  });
+
+  it('all\'apertura, un\'altra scheda ha già rinnovato: nessun rinnovo, profilo riletto con il suo token di accesso', async () => {
+    const store = await loadStore();
+    saveTokens(storedTokens(MINUTE));
+    installFakeLocks({ beforeGrant: () => saveTokens(tokensFromOtherTab) });
+    const server = fakeServer({ me: [ok({ profile: RENEWED_PROFILE })] });
+    await store.restoreSiteSession();
+    expect(server.requests).toEqual([{ endpoint: 'me', method: 'GET', authorization: 'Bearer other-access', body: null }]);
+    expect(currentState(store)).toEqual({ status: 'signed-in', profile: RENEWED_PROFILE });
+    expect(readTokens()).toEqual(tokensFromOtherTab);
+  });
+
+  it('all\'apertura, un\'altra scheda ha già rinnovato ma il suo token è rifiutato: uscito con l\'errore, token conservati, nessun rinnovo', async () => {
+    const store = await loadStore();
+    saveTokens(storedTokens(MINUTE));
+    installFakeLocks({ beforeGrant: () => saveTokens(tokensFromOtherTab) });
+    const server = fakeServer({ me: [serverError(401, 'invalid-grant')] });
+    await store.restoreSiteSession();
+    expect(server.endpoints()).toEqual(['me']);
+    expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'invalid-grant' });
+    expect(readTokens()).toEqual(tokensFromOtherTab);
+  });
+
+  it('un\'altra scheda è uscita mentre si aspettava il blocco: nessun rinnovo, null e uscito senza messaggio', async () => {
+    const store = await signedInStore(MINUTE);
+    installFakeLocks({ beforeGrant: () => localStorage.removeItem(TOKENS_KEY) });
+    const server = fakeServer({});
+    expect(await store.getFreshSiteAccessToken()).toBeNull();
+    expect(server.requests).toEqual([]);
+    expect(currentState(store)).toEqual({ status: 'signed-out' });
+  });
+
+  it('richiesta del blocco rifiutata: si rinnova lo stesso, una volta sola', async () => {
+    const store = await signedInStore(MINUTE);
+    installFakeLocks({ failRequest: true });
+    const server = fakeServer({ refresh: [ok(renewedSession)] });
+    const tokens = await Promise.all([store.getFreshSiteAccessToken(), store.getFreshSiteAccessToken()]);
+    expect(tokens).toEqual(['new-access', 'new-access']);
+    expect(server.endpoints()).toEqual(['refresh']);
+  });
+
+  it('finito un rinnovo, un token di nuovo in scadenza ne avvia uno nuovo', async () => {
+    const store = await signedInStore(MINUTE);
+    installFakeLocks();
+    const server = fakeServer({ refresh: [ok(renewedSession), ok({ ...renewedSession, accessToken: 'newer-access', refreshToken: 'newer-refresh' })] });
+    expect(await store.getFreshSiteAccessToken()).toBe('new-access');
+    saveTokens({ accessToken: 'new-access', refreshToken: 'new-refresh', expiresAt: NOW + MINUTE });
+    expect(await store.getFreshSiteAccessToken()).toBe('newer-access');
+    expect(server.requests.map((request) => request.body)).toEqual([{ refreshToken: 'old-refresh' }, { refreshToken: 'new-refresh' }]);
+  });
+
+  it('rinnovo senza risposta: a 15 s si interrompe, il blocco si libera per le altre schede e i token restano', async () => {
+    const store = await signedInStore(-MINUTE);
+    const locks = installFakeLocks();
+    const server = fakeServer({ refresh: [HANGING] });
+    const tokenRequest = store.getFreshSiteAccessToken();
+    let hasOtherTabRun = false;
+    const otherTab = navigator.locks.request(LOCK_NAME, () => {
+      hasOtherTabRun = true;
+    });
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(server.endpoints()).toEqual(['refresh']);
+    expect(server.signals[0]?.aborted).toBe(false);
+    expect(locks.isHeld()).toBe(true);
+    expect(hasOtherTabRun).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await tokenRequest).toBeNull();
+    await otherTab;
+    expect(server.signals[0]?.aborted).toBe(true);
+    expect(hasOtherTabRun).toBe(true);
+    expect(readTokens()).toEqual(storedTokens(-MINUTE));
+    // Esito di oggi per un problema passeggero (cambia nel task 2 del piano).
+    expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'discord-unavailable' });
+  });
+
+  it('rinnovo senza risposta e senza Web Locks: a 15 s si interrompe e i token restano', async () => {
+    const store = await signedInStore(-MINUTE);
+    const server = fakeServer({ refresh: [HANGING] });
+    const tokenRequest = store.getFreshSiteAccessToken();
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(server.signals[0]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await tokenRequest).toBeNull();
+    expect(server.signals[0]?.aborted).toBe(true);
+    expect(readTokens()).toEqual(storedTokens(-MINUTE));
+    // Esito di oggi per un problema passeggero (cambia nel task 2 del piano).
+    expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'discord-unavailable' });
   });
 });

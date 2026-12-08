@@ -10,7 +10,7 @@ I test segnati «SOSPETTO» e quelli dell'apertura indicati nella spec (criteri 
 
 ## Task
 
-- [ ] **1 · Un solo rinnovo alla volta, nella scheda e tra schede**
+- [x] **1 · Un solo rinnovo alla volta, nella scheda e tra schede**
   - Obiettivo: criteri 1–7 della spec.
   - File:
     - `site/src/auth/siteAuthStore.ts`: una funzione di rinnovo condivisa (es. `renewSession(tokens)`) usata sia da `restoreSiteSession` sia da `getFreshSiteAccessToken`. Promessa a livello di modulo, liberata a fine rinnovo (`finally`). Dentro, se c'è `navigator.locks`, `navigator.locks.request(NOME_BLOCCO, …)`; nel blocco si rileggono i token: token di rinnovo diverso → si usano quelli salvati senza richiesta; token assenti → uscito senza messaggio; altrimenti `refreshSiteSession` con un `AbortController` e un tempo massimo di 15 s (costante con nome parlante), e salvataggio prima di lasciare il blocco. Scaduto il tempo, la richiesta si interrompe e il blocco si libera. Senza `navigator.locks`, o se `request` dà errore, rinnovo senza blocco. Gli esiti del rinnovo (cosa succede ai token e allo stato) restano **quelli di oggi**: cambiano nel task 2.
@@ -48,6 +48,7 @@ I test segnati «SOSPETTO» e quelli dell'apertura indicati nella spec (criteri 
     - tempo massimo scaduto durante l'uso: esito passeggero (con token valido `ready` col vecchio, con token scaduto `unavailable`/`unavailable`), stato «entrato», pausa di 60 s avviata;
     - pausa: dopo un passeggero, richieste entro 59,999 s senza `refresh`; a 60 s una richiesta rifà il `refresh`; un rinnovo riuscito dopo la pausa la azzera;
     - apertura: token scaduto e rinnovo passeggero → uscito con l'errore, token conservati; token valido, rinnovo passeggero e profilo `not-guild-member` → token cancellati e messaggio; profilo `invalid-grant` → uscito con l'errore del rinnovo, un solo `refresh`.
+  - Caso noto dal task 1 (revisione): se i 15 s scadono mentre si legge il corpo della risposta, `callSiteAuth` dà `unexpected` invece di `discord-unavailable`. Qui entrambi sono passeggeri, quindi per il pilota non cambia nulla; basta un test che lo confermi, o far restituire `discord-unavailable` a `callSiteAuth` quando il `signal` risulta interrotto.
   - Nota: finché non c'è il task 3, moduli e pagine ricevono ancora `null` da `getFreshSiteAccessToken` con il token scaduto e fanno uscire il pilota, come oggi. Non è un peggioramento.
   - Fuori dal task: moduli e pagine, README.
   - Verifica: test cambiati e nuovi prima rossi, poi verdi con `npx vitest run site/src/auth/`; `npm run check` verde; `npm run site:build` verde.
