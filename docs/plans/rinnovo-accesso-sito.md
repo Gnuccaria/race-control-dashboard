@@ -32,7 +32,7 @@ I test segnati «SOSPETTO» e quelli dell'apertura indicati nella spec (criteri 
   - Verifica: test nuovi e cambiati prima rossi (almeno il «SOSPETTO» e quelli del blocco), poi verdi con `npx vitest run site/src/auth/siteAuthStore.test.ts`; `npx vitest run site/src/auth/siteAuthTooManyRequests.test.ts` invariato e verde; `npm run check` verde; `npm run site:build` verde.
   - Dipende da: niente.
 
-- [ ] **2 · Rinnovo passeggero: si resta entrati (store)**
+- [x] **2 · Rinnovo passeggero: si resta entrati (store)**
   - Obiettivo: criteri 8–12 e 14–17 della spec, nello store.
   - File:
     - `site/src/auth/siteAuthStore.ts`:
