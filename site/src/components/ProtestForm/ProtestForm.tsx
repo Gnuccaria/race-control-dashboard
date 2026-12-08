@@ -13,7 +13,7 @@ import { CrewMultiPicker } from '@/features/race-results/penalties/components/Cr
 import { useI18n } from '@/i18n/useI18n';
 import type { CrewLoadProblem } from '../../api/disconnectionTickets';
 import { type ProtestFormData, type ProtestRequestProblem, submitProtest, uploadProtestVideo, type VideoUploadProblem } from '../../api/protests';
-import { endExpiredSiteSession, getFreshSiteAccessToken } from '../../auth/siteAuthStore';
+import { endExpiredSiteSession, getSiteAccessToken } from '../../auth/siteAuthStore';
 import { digitsOnly } from '../DisconnectionTicketForm/disconnectionTicketValues';
 import { checkProtestForm, EMPTY_PROTEST_VALUES, type ProtestFormValues } from './protestFormValues';
 import styles from './ProtestForm.module.css';
@@ -61,7 +61,14 @@ export function ProtestForm({ formState, onSent }: ProtestFormProps) {
     if (!check.submission) return;
     setIsSending(true);
     setFailure(null);
-    const accessToken = await getFreshSiteAccessToken();
+    const token = await getSiteAccessToken();
+    if (token.status === 'unavailable') {
+      // Rinnovo dell'accesso non riuscito per un momento: si resta entrati e i dati restano, basta riprovare.
+      setIsSending(false);
+      setFailure(token.problem);
+      return;
+    }
+    const accessToken = token.status === 'ready' ? token.accessToken : null;
     const result = accessToken ? await submitProtest(accessToken, check.submission) : null;
     if (!result?.isSuccess) {
       const problem = result ? result.problem : 'signed-out';

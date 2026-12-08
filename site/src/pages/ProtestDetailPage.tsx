@@ -9,7 +9,7 @@ import { Panel } from '@/components/ui/Panel/Panel';
 import { StatusBadge } from '@/components/ui/StatusBadge/StatusBadge';
 import { useI18n } from '@/i18n/useI18n';
 import { fetchMyProtest, type VideoUploadProblem } from '../api/protests';
-import { endExpiredSiteSession, getFreshSiteAccessToken, signInWithDiscord, useSiteAuth } from '../auth/siteAuthStore';
+import { endExpiredSiteSession, getSiteAccessToken, signInWithDiscord, useSiteAuth } from '../auth/siteAuthStore';
 import { protestRaceLabel } from '@/features/protests/protestRaceLabel';
 import { protestStatusTone } from '@/features/protests/protestStatus';
 import { FadingNotice } from '../components/FadingNotice/FadingNotice';
@@ -43,8 +43,10 @@ export function Component() {
   /** Legge la protesta dal server; null se non c'è niente da mostrare (numero non valido o sessione scaduta). */
   const readProtest = useCallback(async (): Promise<SiteProtest | 'missing' | null> => {
     if (!/^\d{1,9}$/.test(protestId)) return null;
-    const accessToken = await getFreshSiteAccessToken();
-    const result = accessToken ? await fetchMyProtest(accessToken, Number(protestId)) : null;
+    const token = await getSiteAccessToken();
+    // Rinnovo dell'accesso non riuscito per un momento: come gli altri problemi passeggeri, senza uscire.
+    if (token.status === 'unavailable') return 'missing';
+    const result = token.status === 'ready' ? await fetchMyProtest(token.accessToken, Number(protestId)) : null;
     if (!result || (!result.isSuccess && result.problem === 'signed-out')) {
       endExpiredSiteSession();
       return null;

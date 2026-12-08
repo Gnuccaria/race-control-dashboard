@@ -54,7 +54,7 @@ I test segnati «SOSPETTO» e quelli dell'apertura indicati nella spec (criteri 
   - Verifica: test cambiati e nuovi prima rossi, poi verdi con `npx vitest run site/src/auth/`; `npm run check` verde; `npm run site:build` verde.
   - Dipende da: task 1.
 
-- [ ] **3 · Moduli e pagine non fanno uscire il pilota per un problema passeggero**
+- [x] **3 · Moduli e pagine non fanno uscire il pilota per un problema passeggero**
   - Obiettivo: criterio 13 della spec, README e chiusura.
   - File:
     - `site/src/components/DisconnectionTicketForm/DisconnectionTicketForm.tsx`, `site/src/components/ProtestForm/ProtestForm.tsx`: `getSiteAccessToken()`; `unavailable` → errore `problem` del modulo, senza `endExpiredSiteSession`; `signed-out` come oggi;

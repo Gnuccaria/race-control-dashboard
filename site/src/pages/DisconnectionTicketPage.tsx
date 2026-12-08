@@ -5,7 +5,7 @@ import { ToolPageHeader } from '@/components/layout/ToolPageHeader/ToolPageHeade
 import { DiscordSignInButton } from '@/components/ui/DiscordSignInButton/DiscordSignInButton';
 import { useI18n } from '@/i18n/useI18n';
 import { crewLoadProblemOf, fetchMyTicketCrew } from '../api/disconnectionTickets';
-import { endExpiredSiteSession, getFreshSiteAccessToken, signInWithDiscord, useSiteAuth } from '../auth/siteAuthStore';
+import { endExpiredSiteSession, getSiteAccessToken, signInWithDiscord, useSiteAuth } from '../auth/siteAuthStore';
 import { DisconnectionTicketForm, type TicketCrewState } from '../components/DisconnectionTicketForm/DisconnectionTicketForm';
 import { MyTicketList } from '../components/MyTicketList/MyTicketList';
 import { DISCONNECTION_TICKET_PATH, disconnectionTicketPath } from '../sitePaths';
@@ -32,8 +32,14 @@ export function Component() {
     if (!userId) return;
     let isCurrent = true;
     void (async () => {
-      const accessToken = await getFreshSiteAccessToken();
-      const result = accessToken ? await fetchMyTicketCrew(accessToken) : null;
+      const token = await getSiteAccessToken();
+      if (!isCurrent) return;
+      if (token.status === 'unavailable') {
+        // Rinnovo dell'accesso non riuscito per un momento: si resta entrati e si mostra il problema del caricamento.
+        setCrewState({ status: 'problem', problem: token.problem });
+        return;
+      }
+      const result = token.status === 'ready' ? await fetchMyTicketCrew(token.accessToken) : null;
       if (!isCurrent) return;
       if (!result || (!result.isSuccess && result.problem === 'signed-out')) {
         endExpiredSiteSession();

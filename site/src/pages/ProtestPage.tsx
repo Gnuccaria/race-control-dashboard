@@ -6,7 +6,7 @@ import { DiscordSignInButton } from '@/components/ui/DiscordSignInButton/Discord
 import { useI18n } from '@/i18n/useI18n';
 import { crewLoadProblemOf } from '../api/disconnectionTickets';
 import { fetchMyProtests, fetchProtestForm } from '../api/protests';
-import { endExpiredSiteSession, getFreshSiteAccessToken, signInWithDiscord, useSiteAuth } from '../auth/siteAuthStore';
+import { endExpiredSiteSession, getSiteAccessToken, signInWithDiscord, useSiteAuth } from '../auth/siteAuthStore';
 import { MyProtestList } from '../components/MyProtestList/MyProtestList';
 import { ProtestForm, type ProtestFormState } from '../components/ProtestForm/ProtestForm';
 import { PROTEST_PATH, protestPath } from '../sitePaths';
@@ -27,7 +27,15 @@ export function Component() {
     if (!userId) return;
     let isCurrent = true;
     void (async () => {
-      const accessToken = await getFreshSiteAccessToken();
+      const token = await getSiteAccessToken();
+      if (!isCurrent) return;
+      if (token.status === 'unavailable') {
+        // Rinnovo dell'accesso non riuscito per un momento: si resta entrati e si mostra il problema del caricamento.
+        setProtests([]);
+        setFormState({ status: 'problem', problem: token.problem });
+        return;
+      }
+      const accessToken = token.status === 'ready' ? token.accessToken : null;
       const [result, mine] = accessToken ? await Promise.all([fetchProtestForm(accessToken), fetchMyProtests(accessToken)]) : [null, null];
       if (!isCurrent) return;
       setProtests(mine?.isSuccess ? mine.value : []);
