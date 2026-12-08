@@ -7,7 +7,7 @@ import { fetchMyProtest } from '../api/protests';
 import { endExpiredSiteSession, getSiteAccessToken, type SiteAccessTokenResult } from '../auth/siteAuthStore';
 import { Component } from './ProtestDetailPage';
 
-/** Store dell'accesso simulato: entrato; getFreshSiteAccessToken dà null come la funzione vera quando il token non è pronto. */
+/** Store dell'accesso simulato, entrato. getFreshSiteAccessToken dà null, come la funzione vera con il token non pronto: con quella la pagina farebbe uscire. */
 vi.mock('../auth/siteAuthStore', () => ({
   getSiteAccessToken: vi.fn(),
   getFreshSiteAccessToken: vi.fn(() => Promise.resolve(null)),
@@ -32,6 +32,15 @@ describe('dettaglio della protesta: token per la lettura', () => {
     expect(await screen.findByText('Protesta non trovata')).toBeInTheDocument();
     expect(endExpiredSiteSession).not.toHaveBeenCalled();
     expect(fetchMyProtest).not.toHaveBeenCalled();
+  });
+
+  it('token pronto: legge la protesta con quel token', async () => {
+    tokenResult({ status: 'ready', accessToken: 'site-token' });
+    vi.mocked(fetchMyProtest).mockResolvedValue({ isSuccess: false, problem: 'not-found' });
+    renderPage();
+    expect(await screen.findByText('Protesta non trovata')).toBeInTheDocument();
+    expect(fetchMyProtest).toHaveBeenCalledWith('site-token', 9);
+    expect(endExpiredSiteSession).not.toHaveBeenCalled();
   });
 
   it('accesso finito (signed-out): fa uscire', async () => {

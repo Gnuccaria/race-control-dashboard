@@ -7,7 +7,7 @@ import { fetchMyTicketCrew } from '../api/disconnectionTickets';
 import { endExpiredSiteSession, getSiteAccessToken, type SiteAccessTokenResult } from '../auth/siteAuthStore';
 import { Component } from './DisconnectionTicketPage';
 
-/** Store dell'accesso simulato: entrato; getFreshSiteAccessToken dà null come la funzione vera quando il token non è pronto. */
+/** Store dell'accesso simulato, entrato. getFreshSiteAccessToken dà null, come la funzione vera con il token non pronto: con quella la pagina farebbe uscire. */
 vi.mock('../auth/siteAuthStore', () => ({
   getSiteAccessToken: vi.fn(),
   getFreshSiteAccessToken: vi.fn(() => Promise.resolve(null)),
@@ -41,6 +41,15 @@ describe('pagina Ticket: lettura dell\'equipaggio', () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(endExpiredSiteSession).not.toHaveBeenCalled();
     expect(fetchMyTicketCrew).not.toHaveBeenCalled();
+  });
+
+  it('token pronto: legge l\'equipaggio con quel token e lo mostra', async () => {
+    tokenResult({ status: 'ready', accessToken: 'site-token' });
+    vi.mocked(fetchMyTicketCrew).mockResolvedValue({ isSuccess: true, value: { id: 1, number: 16, name: 'Vez Team Lime', championships: [] } });
+    renderPage();
+    expect(await screen.findByDisplayValue('#16 Vez Team Lime')).toBeInTheDocument();
+    expect(fetchMyTicketCrew).toHaveBeenCalledWith('site-token');
+    expect(endExpiredSiteSession).not.toHaveBeenCalled();
   });
 
   it('accesso finito (signed-out): fa uscire', async () => {

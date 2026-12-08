@@ -7,7 +7,7 @@ import { fetchMyProtests, fetchProtestForm } from '../api/protests';
 import { endExpiredSiteSession, getSiteAccessToken, type SiteAccessTokenResult } from '../auth/siteAuthStore';
 import { Component } from './ProtestPage';
 
-/** Store dell'accesso simulato: entrato; getFreshSiteAccessToken dà null come la funzione vera quando il token non è pronto. */
+/** Store dell'accesso simulato, entrato. getFreshSiteAccessToken dà null, come la funzione vera con il token non pronto: con quella la pagina farebbe uscire. */
 vi.mock('../auth/siteAuthStore', () => ({
   getSiteAccessToken: vi.fn(),
   getFreshSiteAccessToken: vi.fn(() => Promise.resolve(null)),
@@ -36,6 +36,17 @@ describe('pagina Protesta: lettura dell\'equipaggio', () => {
     expect(endExpiredSiteSession).not.toHaveBeenCalled();
     expect(fetchProtestForm).not.toHaveBeenCalled();
     expect(fetchMyProtests).not.toHaveBeenCalled();
+  });
+
+  it('token pronto: legge modulo e proteste con quel token e mostra l\'equipaggio', async () => {
+    tokenResult({ status: 'ready', accessToken: 'site-token' });
+    vi.mocked(fetchProtestForm).mockResolvedValue({ isSuccess: true, value: { crew: { id: 1, number: 16, name: 'Vez Team Lime', championships: [] }, races: [], otherCrews: [] } });
+    vi.mocked(fetchMyProtests).mockResolvedValue({ isSuccess: true, value: [] });
+    renderPage();
+    expect(await screen.findByDisplayValue('#16 Vez Team Lime')).toBeInTheDocument();
+    expect(fetchProtestForm).toHaveBeenCalledWith('site-token');
+    expect(fetchMyProtests).toHaveBeenCalledWith('site-token');
+    expect(endExpiredSiteSession).not.toHaveBeenCalled();
   });
 
   it('accesso finito (signed-out): fa uscire', async () => {

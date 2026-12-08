@@ -6,7 +6,7 @@ import { type ProtestFormData, submitProtest } from '../../api/protests';
 import { endExpiredSiteSession, getSiteAccessToken, type SiteAccessTokenResult } from '../../auth/siteAuthStore';
 import { ProtestForm } from './ProtestForm';
 
-/** Store dell'accesso simulato: getFreshSiteAccessToken dà null come la funzione vera quando il token non è pronto. */
+/** Store dell'accesso simulato. getFreshSiteAccessToken dà null, come la funzione vera con il token non pronto: con quella il componente farebbe uscire. */
 vi.mock('../../auth/siteAuthStore', () => ({
   getSiteAccessToken: vi.fn(),
   getFreshSiteAccessToken: vi.fn(() => Promise.resolve(null)),
@@ -50,6 +50,7 @@ describe('modulo della protesta: token per l\'invio', () => {
     expect(submitProtest).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Curva')).toHaveValue('Variante Ascari');
     expect(screen.getByLabelText('Giro dello stint')).toHaveValue('14');
+    expect(screen.getByRole('button', { name: 'Invia protesta' })).toBeEnabled();
   });
 
   it('accesso finito (signed-out): fa uscire e mostra che l\'accesso è scaduto', async () => {

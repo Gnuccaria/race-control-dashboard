@@ -6,7 +6,7 @@ import { submitDisconnectionTicket } from '../../api/disconnectionTickets';
 import { endExpiredSiteSession, getSiteAccessToken, type SiteAccessTokenResult } from '../../auth/siteAuthStore';
 import { DisconnectionTicketForm } from './DisconnectionTicketForm';
 
-/** Store dell'accesso simulato: getFreshSiteAccessToken dà null come la funzione vera quando il token non è pronto. */
+/** Store dell'accesso simulato. getFreshSiteAccessToken dà null, come la funzione vera con il token non pronto: con quella il componente farebbe uscire. */
 vi.mock('../../auth/siteAuthStore', () => ({
   getSiteAccessToken: vi.fn(),
   getFreshSiteAccessToken: vi.fn(() => Promise.resolve(null)),
@@ -19,12 +19,14 @@ const CREW = { id: 1, number: 16, name: 'Vez Team Lime', championships: ['Cool1 
 
 async function fillAndSend() {
   const user = userEvent.setup();
-  render(<DisconnectionTicketForm crewState={{ status: 'ready', crew: CREW }} onSent={vi.fn()} />);
+  const onSent = vi.fn();
+  render(<DisconnectionTicketForm crewState={{ status: 'ready', crew: CREW }} onSent={onSent} />);
   await user.type(screen.getByLabelText('Posizione'), '3');
   await user.type(screen.getByLabelText('Distacco da P1'), '83,5');
   await user.type(screen.getByLabelText('Giro della disconnessione'), '12');
   await user.click(screen.getByRole('button', { name: 'Invia ticket' }));
   await user.click(await screen.findByRole('button', { name: 'Conferma' }));
+  return { user, onSent };
 }
 
 const tokenResult = (result: SiteAccessTokenResult) => vi.mocked(getSiteAccessToken).mockResolvedValue(result);
@@ -45,6 +47,19 @@ describe('modulo del ticket: token per l\'invio', () => {
     expect(submitDisconnectionTicket).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Posizione')).toHaveValue('3');
     expect(screen.getByLabelText('Giro della disconnessione')).toHaveValue('12');
+    expect(screen.getByRole('button', { name: 'Invia ticket' })).toBeEnabled();
+  });
+
+  it('dopo un rinnovo non riuscito per un momento, riprovando l\'invio riesce', async () => {
+    tokenResult({ status: 'unavailable', problem: 'unavailable' });
+    const { user, onSent } = await fillAndSend();
+    await screen.findByText('Invio non riuscito: riprova tra poco.');
+    tokenResult({ status: 'ready', accessToken: 'site-token' });
+    vi.mocked(submitDisconnectionTicket).mockResolvedValue({ isSuccess: true, value: 7 });
+    await user.click(screen.getByRole('button', { name: 'Invia ticket' }));
+    await user.click(await screen.findByRole('button', { name: 'Conferma' }));
+    await vi.waitFor(() => expect(onSent).toHaveBeenCalledWith(7));
+    expect(endExpiredSiteSession).not.toHaveBeenCalled();
   });
 
   it('accesso finito (signed-out): fa uscire e mostra che l\'accesso è scaduto', async () => {
