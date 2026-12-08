@@ -7,7 +7,7 @@ Un task = un branch = una PR (skill `/task`). È un task di sicurezza: PR, commi
 ## Task
 
 - [ ] **1 · `readJsonBody` in streaming con rifiuto 413**
-  - Obiettivo: criteri 1–7 della spec.
+  - Obiettivo: criteri 1–9 della spec.
   - File:
     - `server/src/http/readJsonBody.ts`:
       - nuova classe `RequestBodyTooLargeError` (esportata);
@@ -28,9 +28,10 @@ Un task = un branch = una PR (skill `/task`). È un task di sicurezza: PR, commi
       - `Content-Length` falso (dichiarato piccolo, corpo grande): errore dal conteggio;
       - caratteri accentati: rifiutato quando i byte UTF-8 superano il limite anche con meno caratteri;
       - `Content-Length` non valido (`abc`, `-1`, `1.5`) con corpo piccolo: letto normalmente;
-      - corpo vuoto o non JSON: `undefined` (come oggi).
+      - corpo vuoto, JSON non valido o troncato: `undefined` (come oggi).
     - Caso d'API (in `server/test/siteAuthApi.test.ts` o in un file accanto): `POST /public/discord/session` con corpo oltre 4 KB → 413 `{ error: { code: 'request-too-large' } }`, nessuna chiamata a Discord. Uno su una rotta con `.catch(() => null)` (es. esito di una protesta o disponibilità dei ticket, con il ruolo giusto) → 413, non 422.
+    - Invarianza (criteri 8-9): un caso d'API con corpo entro il limite ma JSON non valido risponde con lo stesso stato e codice di oggi (es. `POST /crews` → 422 `invalid-crew`); il test esistente del video oltre il limite (413 `video-too-large`, `server/test/protestsApi.test.ts`) resta com'è; nessun test esistente modificato.
   - Fuori dal task: caricamento dei video, valori dei limiti, testi dell'app e del sito.
   - Chiusura: aggiungere e spuntare in `docs/plans/setup-workflow.md`, Fase 9, la voce «Lettura del corpo delle richieste entro il limite (advisory privato): spec `docs/specs/lettura-corpo.md`, piano `docs/plans/lettura-corpo.md`», nello stesso commit dell'implementazione.
-  - Verifica: `cd server && npx vitest run test/readJsonBody.test.ts` prima rosso poi verde; test dell'API toccati verdi; `npm run check` verde; prova manuale della spec in `server:dev`.
+  - Verifica: `cd server && npx vitest run test/readJsonBody.test.ts` prima rosso poi verde; tutti i test dell'API verdi senza modifiche ai test esistenti; `npm run check` verde; prova manuale della spec in `server:dev`.
   - Dipende da: niente.

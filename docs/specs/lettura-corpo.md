@@ -5,7 +5,7 @@
 Fase 9 di `docs/plans/setup-workflow.md`, sesta correzione di sicurezza (advisory privato). Il repository è pubblico: spec, piano, commit e PR descrivono il miglioramento, i dettagli restano nell'advisory.
 
 ## Obiettivo
-Ogni rotta che riceve JSON legge il corpo con `readJsonBody` (`server/src/http/readJsonBody.ts`), che ha un limite di byte per rotta (2 KB di base, `MAX_*_BODY_BYTES` dove serve di più). Oggi il limite si controlla solo dopo aver letto tutto il corpo. Lo rendiamo efficace: il server rifiuta subito un corpo dichiarato troppo grande e smette di leggere appena il corpo supera il limite, anche se la dimensione dichiarata manca o è falsa. Il Worker resta leggero anche con richieste anomale.
+Ogni rotta che riceve JSON legge il corpo con `readJsonBody` (`server/src/http/readJsonBody.ts`), che ha un limite di byte per rotta (2 KB di base, `MAX_*_BODY_BYTES` dove serve di più). Rafforziamo la lettura: il server rifiuta subito un corpo dichiarato più grande del limite e, mentre legge, si ferma appena il corpo lo supera, anche se la dimensione dichiarata manca o non corrisponde. Così il limite vale durante la lettura e non solo dopo.
 
 ## Fuori ambito
 - Il caricamento dei video delle proteste (`PUT /public/protests/:id/video`): non legge il corpo in memoria, lo passa in streaming a R2 dopo aver controllato `Content-Length` (obbligatorio, ≤ `PROTEST_VIDEO_MAX_BYTES`, 413 `video-too-large` oltre). Resta com'è.
@@ -25,6 +25,8 @@ Come Organizzazione, Direttore Gara e Commissari Sportivi voglio che il server r
 5. Il limite conta i **byte** ricevuti (UTF-8), non i caratteri: un corpo di caratteri accentati che supera il limite in byte è rifiutato anche se i caratteri sono meno del limite. Un corpo lungo esattamente il limite è accettato.
 6. Il 413 vale per tutte le rotte che usano `readJsonBody`, comprese quelle che oggi scrivono `readJsonBody(...).catch(() => null)` (accesso al sito, disponibilità dei ticket, link YouTube ed esito delle proteste): il rifiuto per corpo troppo grande non diventa un errore di convalida (400/422).
 7. Il 413 passa da `logErrorResponse` come gli altri errori ed è in `ApiErrorCode` (`server/src/http/jsonResponse.ts`).
+8. Dato un corpo entro il limite che non è JSON valido (o è vuoto, o è JSON con dati non validi), allora ogni rotta risponde esattamente come oggi: stesso stato e stesso codice d'errore (es. 422 `invalid-crew`, 400 `invalid-request`).
+9. Tutti i codici d'errore e le risposte esistenti restano invariati, compreso il 413 `video-too-large` del caricamento dei video. L'unica risposta nuova è il 413 `request-too-large` dei criteri 2-4; i test d'API esistenti passano senza modifiche.
 
 ## Casi limite ed errori
 - `Content-Length` non numerico, negativo o con decimali: si ignora e si conta in streaming (criteri 3-4).
