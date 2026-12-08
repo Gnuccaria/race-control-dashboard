@@ -72,6 +72,7 @@ Nessuno script, foglio di stile o font da altri domini; nessun `eval`. Gli stili
 ### Fasi
 13. **Fase 1 (Report-Only)**: tutto quanto sopra con `Content-Security-Policy-Report-Only`. Niko pubblica e prova il sito online (vedi «Verifica della CSP»).
 14. **Fase 2 (bloccante)**: si passa solo quando, sul sito pubblicato in fase 1 e dopo almeno un weekend di gara, Niko ha trovato **zero avvisi CSP** in tutte le pagine dell'elenco di «Verifica della CSP» (punto 3), sia su Chrome sia su Firefox. Allora il nome dell'intestazione diventa `Content-Security-Policy`: cambiano solo la costante del modulo del server e `site/public/_headers`, nessun test (criterio 12). Le direttive cambiano solo se la fase 1 ha mostrato una violazione legittima, e ogni cambio va scritto in questa spec.
+    - **Cambio del 7/12/2026 (deciso da Niko)**: senza gare in programma, al posto del weekend di gara vale una prova completa simulata. Niko l'ha fatta il 7/12/2026 sul sito pubblicato in fase 1 (Report-Only), con Chrome e con Firefox: tutte le pagine dell'elenco di «Verifica della CSP» (punto 3), accesso e uscita con Discord compresi, **zero avvisi CSP**. In locale ha verificato le pagine pubbliche; l'accesso in locale non si può provare senza la Fase 3b di `docs/plans/setup-workflow.md` (server e bot di prova). Direttive invariate: la prova non ha mostrato violazioni legittime.
 
 ## Casi limite ed errori
 - `VITE_CREW_API_URL` con percorso, `/` finale o maiuscole: si confronta solo l'origine normalizzata da `new URL`.
@@ -120,7 +121,7 @@ Il sito con le intestazioni vere si prova solo servito da wrangler, non con Vite
 5. Atteso: nessun avviso CSP in nessuna delle pagine del punto 3.
 
 ### Dopo la pubblicazione
-- Fase 1: Niko pubblica (`npm run deploy`, con la sua conferma) e ripete i punti 2–5 sull'indirizzo online, con Chrome, Firefox e, se possibile, Safari su un telefono. Dopo almeno un weekend di gara ripete il giro del punto 3 su Chrome e Firefox: è la condizione per la fase 2 (criterio 14). Senza un endpoint di segnalazione, le violazioni nei browser dei piloti non si vedono: si vedono solo nelle prove di Niko.
+- Fase 1: Niko pubblica (`npm run deploy`, con la sua conferma) e ripete i punti 2–5 sull'indirizzo online, con Chrome, Firefox e, se possibile, Safari su un telefono. Dopo almeno un weekend di gara ripete il giro del punto 3 su Chrome e Firefox: è la condizione per la fase 2 (criterio 14; vedi il cambio del 7/12/2026, prova simulata al posto del weekend di gara). Senza un endpoint di segnalazione, le violazioni nei browser dei piloti non si vedono: si vedono solo nelle prove di Niko.
 - Fase 2: dopo la pubblicazione della CSP bloccante, ripetere la stessa prova. Se qualcosa non funziona: PR che ripristina temporaneamente `Content-Security-Policy-Report-Only` e nuovo deploy.
 
 ## Prova dell'app con la capability ristretta

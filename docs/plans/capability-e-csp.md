@@ -40,9 +40,9 @@ I task 1 (app) e 2–4 (sito) sono indipendenti. Il task 5 si fa solo dopo il de
   - Dopo l'unione (Niko, non l'agente): `npm run deploy` con la sua conferma, poi «Verifica della CSP → Dopo la pubblicazione», fase 1. L'esito del giro dopo almeno un weekend di gara (avvisi trovati su Chrome e Firefox, o nessuno) va scritto nella PR del task 5.
   - Dipende da: task 2 (altrimenti lo script in linea genera avvisi) e task 3 (modulo `securityHeaders.ts`).
 
-- [ ] **5 · CSP bloccante**
+- [x] **5 · CSP bloccante**
   - Obiettivo: criterio 14 della spec.
-  - Prerequisito (criterio 14): sul sito pubblicato in fase 1, dopo almeno un weekend di gara, Niko ha trovato zero avvisi CSP in tutte le pagine dell'elenco di «Verifica della CSP» (punto 3), su Chrome e su Firefox. Se ci sono state violazioni legittime, prima si aggiorna la spec (criterio 7) con Niko.
+  - Prerequisito (criterio 14): sul sito pubblicato in fase 1, dopo almeno un weekend di gara (dal 7/12/2026: prova completa simulata, vedi il cambio al criterio 14), Niko ha trovato zero avvisi CSP in tutte le pagine dell'elenco di «Verifica della CSP» (punto 3), su Chrome e su Firefox. Se ci sono state violazioni legittime, prima si aggiorna la spec (criterio 7) con Niko.
   - File: solo la costante `CSP_HEADER_NAME` in `server/src/http/securityHeaders.ts` e il nome dell'intestazione in `site/public/_headers` (`Content-Security-Policy`). Nessun test cambia: leggono tutti la costante, e il test di coerenza fallisce se si aggiorna solo uno dei due file.
   - Chiusura: spuntare in `docs/plans/setup-workflow.md`, Fase 9, la casella «Capability HTTP ristretta e intestazioni di sicurezza del sito», nello stesso commit. Aggiungere al `docs/plans/backlog.md` i suggerimenti fuori ambito della spec (altre intestazioni).
   - Verifica: `npm run check` e `npm run site:build` verdi; in locale i `curl -sI` mostrano `Content-Security-Policy`, e il giro del punto 3 di «Verifica della CSP» non mostra righe `(blocked:csp)`. Dopo l'unione Niko pubblica e ripete la prova online.
