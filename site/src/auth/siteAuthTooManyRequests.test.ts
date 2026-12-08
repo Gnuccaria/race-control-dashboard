@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Accesso al sito con il codice too-many-requests (troppe richieste dalla stessa rete): si mostra il suo testo,
- * durante il rinnovo i token restano (come con discord-unavailable) e all'apertura non si riprova.
+ * durante il rinnovo i token restano e si resta entrati (come con discord-unavailable) e all'apertura non si riprova.
  */
 
 const TOKENS_KEY = 'race-control-site-discord-tokens';
@@ -61,17 +61,27 @@ afterEach(() => {
 });
 
 describe('accesso al sito: too-many-requests', () => {
-  it('rinnovo all\'apertura con too-many-requests: i token restano e si mostra il suo errore', async () => {
+  it('rinnovo all\'apertura con too-many-requests e token ancora valido: rilegge il profilo ed entra, token conservati', async () => {
     const store = await loadStore();
     localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens(MINUTE)));
+    const endpoints = fakeServer({ refresh: TOO_MANY, me: { status: 200, body: { profile: PROFILE } } });
+    await store.restoreSiteSession();
+    expect(endpoints).toEqual(['refresh', 'me']);
+    expect(currentState(store)).toEqual({ status: 'signed-in', profile: PROFILE });
+    expect(readTokens()).toEqual(tokens(MINUTE));
+  });
+
+  it('rinnovo all\'apertura con too-many-requests e token già scaduto: i token restano e si mostra il suo errore', async () => {
+    const store = await loadStore();
+    localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens(-MINUTE)));
     const endpoints = fakeServer({ refresh: TOO_MANY });
     await store.restoreSiteSession();
     expect(endpoints).toEqual(['refresh']);
     expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'too-many-requests' });
-    expect(readTokens()).toEqual(tokens(MINUTE));
+    expect(readTokens()).toEqual(tokens(-MINUTE));
   });
 
-  it('rinnovo prima di una richiesta con too-many-requests: i token restano', async () => {
+  it('rinnovo prima di una richiesta con too-many-requests e token ancora valido: il vecchio token, entrato, token invariati', async () => {
     const store = await loadStore();
     localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens(2 * DAY)));
     fakeServer({ me: { status: 200, body: { profile: PROFILE } } });
@@ -84,8 +94,8 @@ describe('accesso al sito: too-many-requests', () => {
     await act(async () => {
       accessToken = await store.getFreshSiteAccessToken();
     });
-    expect(accessToken).toBeNull();
-    expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'too-many-requests' });
+    expect(accessToken).toBe('old-access');
+    expect(currentState(store)).toEqual({ status: 'signed-in', profile: PROFILE });
     expect(readTokens()).toEqual(tokens(MINUTE));
   });
 

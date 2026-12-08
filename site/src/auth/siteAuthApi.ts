@@ -24,6 +24,8 @@ async function callSiteAuth<Value>(path: string, init: RequestInit): Promise<Sit
   }
   if (response.status === 204) return { isSuccess: true, value: undefined as Value };
   const body = (await response.json().catch(() => null)) as { error?: { code?: unknown } } | null;
+  // Interrotta (tempo massimo) mentre si leggeva la risposta: come una richiesta non arrivata.
+  if (init.signal?.aborted) return { isSuccess: false, errorCode: 'discord-unavailable' };
   if (response.ok && body) return { isSuccess: true, value: body as Value };
   const code = body?.error?.code;
   console.warn(`Accesso /public/discord/${path}: risposta ${response.status}`, code ?? '');
