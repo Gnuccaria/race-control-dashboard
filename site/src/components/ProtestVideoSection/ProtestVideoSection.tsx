@@ -8,7 +8,7 @@ import { Panel } from '@/components/ui/Panel/Panel';
 import { ProgressBar } from '@/components/ui/ProgressBar/ProgressBar';
 import { useI18n } from '@/i18n/useI18n';
 import { addProtestYoutube, fetchProtestVideoBlob, type ProtestRequestProblem, uploadProtestVideo, type VideoUploadProblem } from '../../api/protests';
-import { endExpiredSiteSession, getFreshSiteAccessToken } from '../../auth/siteAuthStore';
+import { endExpiredSiteSession, getFreshSiteAccessToken, getSiteAccessToken } from '../../auth/siteAuthStore';
 import { type ChosenVideo, checkProtestForm, EMPTY_PROTEST_VALUES } from '../ProtestForm/protestFormValues';
 import formStyles from '../ProtestForm/ProtestForm.module.css';
 import { VideoDropzone } from '../ProtestForm/VideoDropzone';
@@ -80,13 +80,18 @@ export function ProtestVideoSection({ protest, initialVideoProblem, onChanged }:
   const upload = async () => {
     if (!video || videoIssue) return;
     setVideoProblem(null);
-    const accessToken = await getFreshSiteAccessToken();
-    if (!accessToken) {
+    const token = await getSiteAccessToken();
+    if (token.status === 'unavailable') {
+      // Rinnovo dell'accesso non riuscito per un momento: si resta entrati e il video resta scelto.
+      setVideoProblem('unavailable');
+      return;
+    }
+    if (token.status === 'signed-out') {
       endExpiredSiteSession();
       return;
     }
     setUploadFraction(0);
-    const result = await uploadProtestVideo(accessToken, protest.id, video.file, setUploadFraction);
+    const result = await uploadProtestVideo(token.accessToken, protest.id, video.file, setUploadFraction);
     setUploadFraction(null);
     if (result.isSuccess) {
       setVideo(null);
@@ -98,8 +103,14 @@ export function ProtestVideoSection({ protest, initialVideoProblem, onChanged }:
     if (youtubeUrl.trim() === '' || isYoutubeInvalid) return;
     setLinkProblem(null);
     setIsSavingLink(true);
-    const accessToken = await getFreshSiteAccessToken();
-    const result = accessToken ? await addProtestYoutube(accessToken, protest.id, youtubeUrl) : null;
+    const token = await getSiteAccessToken();
+    if (token.status === 'unavailable') {
+      // Rinnovo dell'accesso non riuscito per un momento: si resta entrati e il link resta scritto.
+      setIsSavingLink(false);
+      setLinkProblem(token.problem);
+      return;
+    }
+    const result = token.status === 'ready' ? await addProtestYoutube(token.accessToken, protest.id, youtubeUrl) : null;
     setIsSavingLink(false);
     if (result?.isSuccess) {
       setYoutubeUrl('');

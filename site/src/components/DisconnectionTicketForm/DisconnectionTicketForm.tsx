@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/Input/Input';
 import { Panel } from '@/components/ui/Panel/Panel';
 import { useI18n } from '@/i18n/useI18n';
 import { type CrewLoadProblem, submitDisconnectionTicket, type TicketRequestProblem } from '../../api/disconnectionTickets';
-import { endExpiredSiteSession, getFreshSiteAccessToken } from '../../auth/siteAuthStore';
+import { endExpiredSiteSession, getSiteAccessToken } from '../../auth/siteAuthStore';
 import { checkTicketForm, digitsOnly, EMPTY_TICKET_VALUES, type TicketFormValues } from './disconnectionTicketValues';
 import styles from './DisconnectionTicketForm.module.css';
 
@@ -49,8 +49,14 @@ export function DisconnectionTicketForm({ crewState, onSent }: DisconnectionTick
     if (!check.ticket) return;
     setIsSending(true);
     setFailure(null);
-    const accessToken = await getFreshSiteAccessToken();
-    const result = accessToken ? await submitDisconnectionTicket(accessToken, check.ticket) : null;
+    const token = await getSiteAccessToken();
+    if (token.status === 'unavailable') {
+      // Rinnovo dell'accesso non riuscito per un momento: si resta entrati e i dati restano, basta riprovare.
+      setIsSending(false);
+      setFailure(token.problem);
+      return;
+    }
+    const result = token.status === 'ready' ? await submitDisconnectionTicket(token.accessToken, check.ticket) : null;
     setIsSending(false);
     if (result?.isSuccess) {
       onSent(result.value);
