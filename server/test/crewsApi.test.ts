@@ -136,7 +136,8 @@ describe('POST /crews', () => {
 
   it('rifiuta JSON non valido e richieste troppo grandi', async () => {
     expect((await handleRequest(postCrew('{non json', 'token-director'), env)).status).toBe(400);
-    expect((await handleRequest(postCrew({ ...VALID_CREW, padding: 'x'.repeat(3000) }, 'token-director'), env)).status).toBe(400);
+    // Oltre il limite del corpo: 413 request-too-large (spec lettura-corpo), non più un errore di convalida.
+    expect((await handleRequest(postCrew({ ...VALID_CREW, padding: 'x'.repeat(3000) }, 'token-director'), env)).status).toBe(413);
   });
 
   it('non accetta due equipaggi con lo stesso numero', async () => {

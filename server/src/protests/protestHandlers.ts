@@ -13,7 +13,7 @@ import {
 import { checkMembershipWithDiscord, type MembershipChecker, withAccess } from '../auth/authorizeRequest';
 import type { Env, VideoBucket } from '../env';
 import { errorResponse, jsonResponse } from '../http/jsonResponse';
-import { readJsonBody } from '../http/readJsonBody';
+import { readJsonBody, readJsonBodyOrNull } from '../http/readJsonBody';
 import { authorizeSiteMember, type DiscordFetch, type SiteMember } from '../siteAuth/siteDiscordAuth';
 import { insertPenalty } from '../penalties/penaltyRepository';
 import { findTicketCrewFromRoles } from '../tickets/ticketCrewFromRoles';
@@ -181,7 +181,7 @@ export function createProtestHandlers(checkMembership: MembershipChecker = check
       if (member instanceof Response) return member;
       const refusal = await checkVideoAddition(env, protestId, member, 'youtube');
       if (refusal) return refusal;
-      const body = (await readJsonBody(request).catch(() => null)) as { youtubeUrl?: unknown } | null;
+      const body = (await readJsonBodyOrNull(request)) as { youtubeUrl?: unknown } | null;
       const youtubeVideoId = typeof body?.youtubeUrl === 'string' ? youtubeVideoIdFrom(body.youtubeUrl) : null;
       if (!youtubeVideoId) return errorResponse(422, 'invalid-protest', { youtubeUrl: 'invalid' });
       if (!(await attachProtestYoutube(env.CREWS_DB, protestId, youtubeVideoId))) return errorResponse(409, 'youtube-already-added');
@@ -206,7 +206,7 @@ export function createProtestHandlers(checkMembership: MembershipChecker = check
       if (!protest) return errorResponse(404, 'not-found');
       if (protest.status !== 'open') return errorResponse(409, 'protest-already-reviewed');
 
-      const validation = validateProtestReview(await readJsonBody(request, MAX_PROTEST_BODY_BYTES).catch(() => null), protestCrewIds(protest));
+      const validation = validateProtestReview(await readJsonBodyOrNull(request, MAX_PROTEST_BODY_BYTES), protestCrewIds(protest));
       if (!validation.isValid) return errorResponse(422, 'invalid-protest', validation.issues);
       const { review } = validation;
 

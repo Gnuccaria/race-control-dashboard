@@ -52,7 +52,7 @@ describe('richieste al server', () => {
   it.each(Object.entries(MESSAGES_BY_LOCALE))('il sito (%s) mostra per request-too-large lo stesso testo dell\'app', (_locale, localeMessages) => {
     const appText = localeMessages.serverErrors['request-too-large'];
     expect(appText).toBeTruthy();
-    expect(localeMessages.site.tickets.errors['request-too-large']).toBe(appText);
-    expect(localeMessages.site.protests.errors['request-too-large']).toBe(appText);
+    expect(localeMessages.site.disconnectionTicket.form.errors['request-too-large']).toBe(appText);
+    expect(localeMessages.site.protest.form.errors['request-too-large']).toBe(appText);
   });
 });

@@ -16,6 +16,7 @@ export type TicketRequestProblem =
   | 'invalid'
   | 'too-many-tickets'
   | 'too-many-requests'
+  | 'request-too-large'
   | 'closed'
   | 'not-found'
   | 'unavailable';
@@ -57,6 +58,8 @@ async function requestTickets<Value>(accessToken: string, path: string, init: Re
   if (code === 'tickets-closed') return { isSuccess: false, problem: 'closed' };
   // Troppe richieste dalla stessa rete: vale per qualsiasi rotta del sito con l'accesso.
   if (code === 'too-many-requests') return { isSuccess: false, problem: 'too-many-requests' };
+  // Corpo oltre il limite del server: solo con il suo codice, un 413 senza codice resta «non disponibile».
+  if (code === 'request-too-large') return { isSuccess: false, problem: 'request-too-large' };
   // «Troppi ticket» solo con il suo codice: un 429 senza codice non dice quale limite è stato superato.
   if (code === 'too-many-tickets') return { isSuccess: false, problem: 'too-many-tickets' };
   if (response.status === 401) return { isSuccess: false, problem: 'signed-out' };

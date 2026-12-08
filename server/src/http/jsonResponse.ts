@@ -4,6 +4,7 @@ export type ApiErrorCode =
   | 'missing-role'
   | 'discord-unavailable'
   | 'invalid-request'
+  | 'request-too-large'
   | 'invalid-crew'
   | 'duplicate-crew-number'
   | 'duplicate-crew-name'

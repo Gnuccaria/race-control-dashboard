@@ -10,6 +10,7 @@ export type ProtestRequestProblem =
   | 'invalid'
   | 'too-many-protests'
   | 'too-many-requests'
+  | 'request-too-large'
   | 'not-found'
   | 'already-added'
   | 'expired'
@@ -73,6 +74,8 @@ async function requestProtests<Value>(accessToken: string, path: string, init: R
   if (CREW_PROBLEMS.includes(code)) return { isSuccess: false, problem: code as TicketCrewProblem };
   // Troppe richieste dalla stessa rete: vale per qualsiasi rotta del sito con l'accesso.
   if (code === 'too-many-requests') return { isSuccess: false, problem: 'too-many-requests' };
+  // Corpo oltre il limite del server: solo con il suo codice, un 413 senza codice resta «non disponibile».
+  if (code === 'request-too-large') return { isSuccess: false, problem: 'request-too-large' };
   // «Troppe proteste» solo con il suo codice: un 429 senza codice non dice quale limite è stato superato.
   if (code === 'too-many-protests') return { isSuccess: false, problem: 'too-many-protests' };
   if (response.status === 401) return { isSuccess: false, problem: 'signed-out' };

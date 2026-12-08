@@ -8,7 +8,7 @@ import {
 import { checkMembershipWithDiscord, type MembershipChecker, withAccess } from '../auth/authorizeRequest';
 import type { Env } from '../env';
 import { errorResponse, jsonResponse } from '../http/jsonResponse';
-import { readJsonBody } from '../http/readJsonBody';
+import { readJsonBody, readJsonBodyOrNull } from '../http/readJsonBody';
 import { authorizeSiteMember, type DiscordFetch } from '../siteAuth/siteDiscordAuth';
 import { readTicketAvailability, saveTicketAvailability } from './ticketAvailability';
 import { findTicketCrewFromRoles } from './ticketCrewFromRoles';
@@ -53,7 +53,7 @@ export function createTicketHandlers(checkMembership: MembershipChecker = checkM
     }),
 
     saveAvailability: withAccess(checkMembership, 'raceControl', async (authorization, request: Request, env: Env): Promise<Response> => {
-      const availability = readTicketAvailabilityBody(await readJsonBody(request).catch(() => null));
+      const availability = readTicketAvailabilityBody(await readJsonBodyOrNull(request));
       if (!availability) return errorResponse(422, 'invalid-request');
       return jsonResponse(200, await saveTicketAvailability(env.CREWS_DB, availability, authorization.discordUserId));
     }),
