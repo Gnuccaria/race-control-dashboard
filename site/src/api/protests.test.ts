@@ -45,3 +45,15 @@ describe('lettura del modulo delle proteste: problema mostrato', () => {
     expect(crewLoadProblemOf(problem)).toBe(expected);
   });
 });
+
+describe('corpo troppo grande (413)', () => {
+  it('413 request-too-large → problema request-too-large', async () => {
+    replyWith(413, { error: { code: 'request-too-large' } });
+    expect(await fetchMyProtests('token')).toEqual({ isSuccess: false, problem: 'request-too-large' });
+  });
+
+  it('413 senza codice → unavailable, come prima', async () => {
+    replyWith(413, undefined);
+    expect(await fetchMyProtests('token')).toEqual({ isSuccess: false, problem: 'unavailable' });
+  });
+});
