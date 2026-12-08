@@ -1,0 +1,36 @@
+# Piano: lettura del corpo delle richieste entro il limite
+
+Spec: `docs/specs/lettura-corpo.md`. Fase 9 di `docs/plans/setup-workflow.md`, sesta correzione.
+
+Un task = un branch = una PR (skill `/task`). È un task di sicurezza: PR, commit e commenti restano generici (vedi `/task`, passo 8), es. «il server smette di leggere i corpi oltre il limite».
+
+## Task
+
+- [ ] **1 · `readJsonBody` in streaming con rifiuto 413**
+  - Obiettivo: criteri 1–7 della spec.
+  - File:
+    - `server/src/http/readJsonBody.ts`:
+      - nuova classe `RequestBodyTooLargeError` (esportata);
+      - se `Content-Length` è un intero ≥ 0 (solo cifre) e supera `maxBytes`: lancia l'errore senza toccare `request.body`;
+      - se `request.body` è nullo: `undefined`;
+      - altrimenti legge con `getReader()`, somma `chunk.byteLength`; appena la somma supera `maxBytes` chiama `reader.cancel()` e lancia l'errore; a fine stream decodifica con `TextDecoder` (non `fatal`, come `request.text()`) e fa `JSON.parse` dentro il `try` di oggi;
+      - commento della funzione aggiornato (non più «undefined se più grande di maxBytes»);
+    - `server/src/http/jsonResponse.ts`: `'request-too-large'` in `ApiErrorCode`;
+    - `server/src/app.ts`, `respond`: nel `catch`, se l'errore è `RequestBodyTooLargeError` la risposta è `errorResponse(413, 'request-too-large')` e passa da `logErrorResponse`; ogni altro errore resta 500 `unexpected`;
+    - `server/src/siteAuth/siteDiscordAuth.ts` (riga ~196), `server/src/tickets/ticketHandlers.ts` (~56), `server/src/protests/protestHandlers.ts` (~184, ~209): il `.catch(() => null)` non deve inghiottire `RequestBodyTooLargeError` (rilanciarlo; il resto come oggi). Verificare che `handle` di `createSiteAuthHandlers` lo rilanci già (rilancia tutto ciò che non è `SiteAuthError`);
+    - `.claude/skills/nuovo-endpoint/SKILL.md`, punto 4: «oltre il limite il server risponde 413 `request-too-large` senza leggere il resto del corpo».
+  - Test (prima rossi, poi verdi):
+    - `server/test/readJsonBody.test.ts`, chiamando la funzione con `new Request(...)`:
+      - corpo JSON entro il limite, con e senza `Content-Length` (stream con `duplex: 'half'`): valore letto;
+      - corpo lungo esattamente `maxBytes`: accettato; un byte in più: rifiutato;
+      - `Content-Length` oltre il limite: `RequestBodyTooLargeError` e nessun `pull` sullo stream (stream di prova che conta le letture; `request.bodyUsed` resta `false`);
+      - stream senza `Content-Length` oltre il limite, in più pezzi: errore, `cancel` chiamato, pezzi dopo il superamento mai chiesti;
+      - `Content-Length` falso (dichiarato piccolo, corpo grande): errore dal conteggio;
+      - caratteri accentati: rifiutato quando i byte UTF-8 superano il limite anche con meno caratteri;
+      - `Content-Length` non valido (`abc`, `-1`, `1.5`) con corpo piccolo: letto normalmente;
+      - corpo vuoto o non JSON: `undefined` (come oggi).
+    - Caso d'API (in `server/test/siteAuthApi.test.ts` o in un file accanto): `POST /public/discord/session` con corpo oltre 4 KB → 413 `{ error: { code: 'request-too-large' } }`, nessuna chiamata a Discord. Uno su una rotta con `.catch(() => null)` (es. esito di una protesta o disponibilità dei ticket, con il ruolo giusto) → 413, non 422.
+  - Fuori dal task: caricamento dei video, valori dei limiti, testi dell'app e del sito.
+  - Chiusura: aggiungere e spuntare in `docs/plans/setup-workflow.md`, Fase 9, la voce «Lettura del corpo delle richieste entro il limite (advisory privato): spec `docs/specs/lettura-corpo.md`, piano `docs/plans/lettura-corpo.md`», nello stesso commit dell'implementazione.
+  - Verifica: `cd server && npx vitest run test/readJsonBody.test.ts` prima rosso poi verde; test dell'API toccati verdi; `npm run check` verde; prova manuale della spec in `server:dev`.
+  - Dipende da: niente.
