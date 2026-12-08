@@ -660,6 +660,17 @@ describe('un solo rinnovo alla volta', () => {
     expect(readTokens()).toEqual(tokensFromOtherTab);
   });
 
+  it('all\'apertura, un\'altra scheda ha già rinnovato ma il suo token è rifiutato: uscito con l\'errore, token conservati, nessun rinnovo', async () => {
+    const store = await loadStore();
+    saveTokens(storedTokens(MINUTE));
+    installFakeLocks({ beforeGrant: () => saveTokens(tokensFromOtherTab) });
+    const server = fakeServer({ me: [serverError(401, 'invalid-grant')] });
+    await store.restoreSiteSession();
+    expect(server.endpoints()).toEqual(['me']);
+    expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'invalid-grant' });
+    expect(readTokens()).toEqual(tokensFromOtherTab);
+  });
+
   it('un\'altra scheda è uscita mentre si aspettava il blocco: nessun rinnovo, null e uscito senza messaggio', async () => {
     const store = await signedInStore(MINUTE);
     installFakeLocks({ beforeGrant: () => localStorage.removeItem(TOKENS_KEY) });
@@ -708,6 +719,8 @@ describe('un solo rinnovo alla volta', () => {
     expect(server.signals[0]?.aborted).toBe(true);
     expect(hasOtherTabRun).toBe(true);
     expect(readTokens()).toEqual(storedTokens(-MINUTE));
+    // Esito di oggi per un problema passeggero (cambia nel task 2 del piano).
+    expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'discord-unavailable' });
   });
 
   it('rinnovo senza risposta e senza Web Locks: a 15 s si interrompe e i token restano', async () => {
@@ -720,5 +733,7 @@ describe('un solo rinnovo alla volta', () => {
     expect(await tokenRequest).toBeNull();
     expect(server.signals[0]?.aborted).toBe(true);
     expect(readTokens()).toEqual(storedTokens(-MINUTE));
+    // Esito di oggi per un problema passeggero (cambia nel task 2 del piano).
+    expect(currentState(store)).toEqual({ status: 'signed-out', errorCode: 'discord-unavailable' });
   });
 });
