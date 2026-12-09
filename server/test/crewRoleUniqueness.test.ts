@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMigratedSqliteDatabase } from './support/inMemorySqlDatabase';
 
-/**
- * L'equipaggio di chi scrive dal sito si riconosce solo dall'ID del ruolo Discord collegato nella scheda:
- * lo stesso ID non può stare su due equipaggi, e lo garantisce il database stesso (indice unico), oltre al server.
- */
+/** Lo stesso ID del ruolo Discord non può stare su due equipaggi: lo garantisce il database (indice unico), oltre al server. */
 describe('ruolo Discord unico per equipaggio, nel database', () => {
   const ROLE = '1571641908688588963';
   const insertCrew = (database: ReturnType<typeof createMigratedSqliteDatabase>, id: number, roleId: string | null) =>
