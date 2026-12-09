@@ -12,8 +12,8 @@ Quando un pilota apre un ticket di disconnessione o una protesta dal sito, il se
   - Database: la migrazione `server/migrations/0023_crew_discord_role.sql` ha creato l'indice unico `crews_discord_role_id ON crews (discord_role_id) WHERE discord_role_id IS NOT NULL`, oltre al `CHECK` sul formato (17–20 cifre). Con l'indice in vigore il database non può contenere due equipaggi con lo stesso ID: i dati attuali lo rispettano per forza, se la 0023 è applicata online (passo 1 dell'«Ordine di pubblicazione» lo verifica).
   - Server: `findCrewConflict` in `server/src/crews/crewRepository.ts` controlla l'ID prima di salvare e risponde 409 `duplicate-crew-role`; coperto da `server/test/crewsApi.test.ts` («salva il ruolo Discord dell'equipaggio (anche dalla menzione), uno per equipaggio»).
   - App: il 409 diventa `duplicate-role` (`src/services/serverApi.ts`) con il testo «Questo ruolo Discord è già collegato a un altro equipaggio.» (`serverErrors['duplicate-role']`, 4 lingue). L'app non conosce gli equipaggi degli altri al momento della scrittura: il controllo resta del server.
-  - Quindi **nessuna migrazione nuova**: un secondo indice unico sulla stessa colonna sarebbe un doppione. Se Niko vuole comunque un vincolo senza `WHERE` o con un altro nome, va deciso (vedi «Scelte da confermare»).
-- **Come si collega il ruolo nell'app**: **a mano**. Il campo «Ruolo Discord» (`src/features/crews/components/CrewFields/CrewFields.tsx`) è una casella di testo dove si incolla l'ID del ruolo o la menzione `<@&…>`; `normalizeDiscordRoleId` (`shared/crewRules.ts`) la riduce all'ID. Nessun elenco dei ruoli del server Discord: `server/src/siteAuth/discordGuildRoles.ts` (`fetchGuildRoleNames`, lettura dei ruoli con il bot) lo usa solo il server, e solo per il riconoscimento dal nome. La scelta da elenco è proposta come **task facoltativo** (criteri 21-27), da decidere da Niko.
+  - Quindi **nessuna migrazione nuova**: un secondo indice unico sulla stessa colonna sarebbe un doppione. Confermato da Niko.
+- **Come si collega il ruolo nell'app**: **a mano**. Il campo «Ruolo Discord» (`src/features/crews/components/CrewFields/CrewFields.tsx`) è una casella di testo dove si incolla l'ID del ruolo o la menzione `<@&…>`; `normalizeDiscordRoleId` (`shared/crewRules.ts`) la riduce all'ID. Nessun elenco dei ruoli del server Discord: `server/src/siteAuth/discordGuildRoles.ts` (`fetchGuildRoleNames`, lettura dei ruoli con il bot) lo usa solo il server, e solo per il riconoscimento dal nome. Niko ha scelto di aggiungere la scelta da elenco (task 4, criteri 21-27).
 - **Riconoscimento**: `findTicketCrewFromRoles` (`server/src/tickets/ticketCrewFromRoles.ts`) cerca prima gli equipaggi con l'ID collegato (`findTicketCrewsByRoleIds`), poi legge i nomi dei ruoli con il bot e usa `crewNumberFromRoleName` (`shared/disconnectionTicketRules.ts`) e `findTicketCrewByNumber` (`server/src/tickets/ticketRepository.ts`).
 
 ## Fuori ambito
@@ -60,7 +60,7 @@ Quando un pilota apre un ticket di disconnessione o una protesta dal sito, il se
     - en: «Your crew is not in any championship: contact the league organisers.»
     - fr: «Votre équipage ne participe à aucun championnat : contactez l’organisation.»
     - de: «Dein Team nimmt an keiner Meisterschaft teil: Wende dich an die Organisation.»
-13. `bot-unavailable` sparisce dai problemi dell'equipaggio: dal tipo `TicketCrewProblem`, da `CREW_PROBLEMS` di `site/src/api/disconnectionTickets.ts` e `site/src/api/protests.ts`, dai testi del sito nelle 4 lingue e da `ApiErrorCode` se nessun'altra rotta lo usa (se si fa il task facoltativo, la rotta dei ruoli lo riusa: vedi criterio 24). Un 503 dalle rotte dell'equipaggio ricade nel problema generico `unavailable`.
+13. `bot-unavailable` sparisce dai problemi dell'equipaggio: dal tipo `TicketCrewProblem`, da `CREW_PROBLEMS` di `site/src/api/disconnectionTickets.ts` e `site/src/api/protests.ts`, dai testi del sito nelle 4 lingue e non da `ApiErrorCode`, perché lo riusa la rotta dei ruoli del task 4 (criterio 24). Un 503 dalle rotte dell'equipaggio ricade nel problema generico `unavailable`.
 
 ### App: equipaggi senza ruolo collegato
 14. In **Gestisci equipaggio**, un equipaggio che partecipa ad almeno un campionato e non ha il ruolo collegato ha l'avviso dei dati mancanti (icona accanto al nome, come per auto e colore) con «Ruolo Discord» tra i dati mancanti. Un equipaggio senza campionati non ha questo avviso.
@@ -80,19 +80,19 @@ Quando un pilota apre un ticket di disconnessione o una protesta dal sito, il se
     - Sito, «Accesso con Discord»: l'equipaggio si riconosce dal ruolo collegato dall'Organizzazione; senza, il sito dice di contattarla.
     - Commenti del codice che descrivono il riconoscimento dal nome (`ticketCrewFromRoles.ts`, `ticketRepository.ts`, `DisconnectionTicketReport` in `shared/disconnectionTicketRules.ts`): aggiornati.
 
-### Facoltativo (da decidere da Niko): scelta del ruolo da elenco
+### Scelta del ruolo da elenco (task 4, scelto da Niko)
 21. Nella scheda dell'equipaggio il campo «Ruolo Discord» offre un menu con i ruoli del server Discord della lega (nome e, in piccolo, l'ID), ordinati per nome; la casella per incollare ID o menzione resta come alternativa.
 22. Il menu esclude `@everyone` e i ruoli gestiti dalle integrazioni (bot); segna come già usati i ruoli collegati a un altro equipaggio (scelta possibile ma con l'avviso; il server risponde comunque 409).
 23. Nuova rotta del server, solo **Organizzazione** (come creare e modificare un equipaggio), es. `GET /crews/discord-roles` (nome definitivo nel task, sotto il prefisso `/crews*` già in `run_worker_first`): restituisce `{ roles: [{ id, name }] }` letti con `fetchGuildRoleNames` (cache di 5 minuti) esteso per scartare `managed`. Segue `/nuovo-endpoint` (catalogo delle rotte, test d'accesso).
 24. Bot non configurato o non raggiungibile: 503 `bot-unavailable`; l'app mostra un testo in 4 lingue («Non riesco a leggere i ruoli del server Discord: incolla l'ID del ruolo a mano.») e la casella resta usabile.
 25. Il riconoscimento dell'equipaggio (criteri 1-6) **non** usa questa rotta né i nomi: il nome serve solo a chi sceglie nell'app.
-26. Se Niko sceglie questo task, `discordGuildRoles.ts` resta (il task 3 non lo elimina); altrimenti il task 3 lo elimina.
+26. `discordGuildRoles.ts` resta: il task 3 toglie solo il suo uso nel riconoscimento, il task 4 lo usa per l'elenco.
 27. README: la scelta da elenco in Gestione equipaggi.
 
 ## Casi limite ed errori
 - Pilota senza ruoli (solo `@everyone`): `no-crew-role`.
 - Equipaggio eliminato: il collegamento sparisce con lui; i suoi piloti ricevono `no-crew-role`.
-- Ruolo eliminato e ricreato su Discord: ID diverso, nessuno viene riconosciuto finché non si ricollega; nell'app l'equipaggio non risulta «da collegare» (ha un ID, solo vecchio). Si scrive nel README; con il task facoltativo l'app può segnalare un ID collegato che non esiste più tra i ruoli del server (solo se la rotta risponde).
+- Ruolo eliminato e ricreato su Discord: ID diverso, nessuno viene riconosciuto finché non si ricollega; nell'app l'equipaggio non risulta «da collegare» (ha un ID, solo vecchio). Si scrive nel README; con il task 4 l'app può segnalare un ID collegato che non esiste più tra i ruoli del server (solo se la rotta risponde).
 - Pilota con un ID collegato a un equipaggio in campionato e un altro collegato a un equipaggio senza campionati: vale il primo (criterio 4).
 - Due equipaggi con lo stesso ID: impossibile (criteri 7-8).
 - Discord non raggiungibile durante l'accesso al sito: invariato.
@@ -134,7 +134,7 @@ Il server che toglie il riconoscimento dal nome si pubblica **solo dopo** che tu
 6. **Pubblicare il server** (`/rilascio` o `npm run deploy` in `server/`, su richiesta di Niko). Il sito è servito dallo stesso Worker e si aggiorna insieme.
 7. **Prova** sul sito vero con un account di un equipaggio collegato (moduli di ticket e proteste si aprono) e, se possibile, con uno senza ruolo collegato (messaggio del criterio 10).
 
-L'app dei task 1 e 4 si può rilasciare prima, dopo o insieme: non dipende dal task 3. Il task 4, se scelto, richiede il deploy del server con la rotta nuova prima di usare il menu nell'app installata.
+L'app dei task 1 e 4 si può rilasciare prima, dopo o insieme: non dipende dal task 3. Il task 4 richiede il deploy del server con la rotta nuova prima di usare il menu nell'app installata.
 
 ## Test esistenti da cambiare o togliere
 Autorizzati da Niko per questa decisione:
@@ -151,14 +151,14 @@ Autorizzati da Niko per questa decisione:
 - Qualsiasi altro test che si rompe: fermarsi e segnalarlo a Niko.
 
 ## Vincoli tecnici
-- Si tolgono `crewNumberFromRoleName` (`shared/disconnectionTicketRules.ts`), `findTicketCrewByNumber` (`server/src/tickets/ticketRepository.ts`) e, se il task 4 non è scelto, `server/src/siteAuth/discordGuildRoles.ts`.
+- Si tolgono `crewNumberFromRoleName` (`shared/disconnectionTicketRules.ts`) e `findTicketCrewByNumber` (`server/src/tickets/ticketRepository.ts`). `server/src/siteAuth/discordGuildRoles.ts` resta per il task 4.
 - `findTicketCrewFromRoles` non riceve più `discordFetch` né `env` se non servono; i chiamanti (`ticketHandlers.ts`, `protestHandlers.ts`) si adeguano.
 - Filtri e dati mancanti dell'app in `src/features/crews/model/crewList.ts` (`findMissingCrewFields`, `filterCrews`), con test puri.
 - ★ Regole in `shared/`, ricontrollate dal server: il riconoscimento è solo nel server (dipende dal database); l'unicità è nel database e nel server; «in campionato senza ruolo» è solo visualizzazione nell'app.
 - ★ Testi in 4 lingue (it, en, fr, de): sì (criteri 10-12, 17, 24).
 - ★ Schema del database: migrazione nuova? **no**: l'indice unico c'è già dalla 0023 (vedi «Stato attuale»).
-- ★ Endpoint nuovi: nessuno nei task obbligatori (cambiano solo le risposte d'errore di rotte esistenti); uno nel task facoltativo, solo Organizzazione, sotto `/crews*` (criterio 23).
-- ★ README da aggiornare: **sì** (criterio 20, e 27 se si fa il task 4).
+- ★ Endpoint nuovi: nei task 1-3 nessuno (cambiano solo le risposte d'errore di rotte esistenti); uno nel task 4, solo Organizzazione, sotto `/crews*` (criterio 23).
+- ★ README da aggiornare: **sì** (criteri 20 e 27).
 
 ## Impatto sul codice esistente
 - Server: `server/src/tickets/ticketCrewFromRoles.ts`, `server/src/tickets/ticketRepository.ts`, `server/src/tickets/ticketHandlers.ts`, `server/src/protests/protestHandlers.ts`, `server/src/siteAuth/discordGuildRoles.ts`, `server/src/http/jsonResponse.ts`; task 4: `server/src/app.ts`, `server/src/crews/crewHandlers.ts`, `server/test/support/routeCatalog.ts`.
@@ -171,16 +171,16 @@ Autorizzati da Niko per questa decisione:
 ## Prova manuale (Niko)
 - `npm run server:dev` + `npm run seed:local` + `npm run desktop:dev:local`: in Gestisci equipaggio gli equipaggi in campionato senza ruolo hanno l'avviso «Ruolo Discord»; il filtro «Da collegare» li mostra; collegando un ruolo l'avviso sparisce; lo stesso ID su un secondo equipaggio dà «Questo ruolo Discord è già collegato a un altro equipaggio.».
 - `npm run site:dev:local` con l'account Discord di prova: con l'ID collegato i moduli di ticket e proteste si aprono; togliendo il collegamento compare il messaggio del criterio 10 (anche se il ruolo si chiama «#N …»); con due ID collegati quello del criterio 11. Almeno una volta in inglese.
-- Task 4, se scelto: il menu elenca i ruoli del server di prova; con il bot spento compare il testo del criterio 24 e la casella resta usabile.
+- Task 4: il menu elenca i ruoli del server di prova; con il bot spento compare il testo del criterio 24 e la casella resta usabile.
 - Dopo la pubblicazione: passi 1, 4 e 7 dell'ordine di pubblicazione.
 
-## Scelte da confermare (fatte senza domande)
-- **Nessuna migrazione nuova**: il vincolo unico c'è già dalla 0023; al suo posto il test del criterio 8 e i controlli in sola lettura del passo 1. Se vuoi comunque una migrazione, dimmi cosa deve aggiungere.
+## Scelte confermate da Niko
+- **Nessuna migrazione nuova**: il vincolo unico c'è già dalla 0023; al suo posto il test del criterio 8 e i controlli in sola lettura del passo 1.
 - Pilota con i ruoli di due equipaggi: resta il rifiuto (`multiple-crew-roles`).
 - Messaggi del sito rivolti all'Organizzazione anche per `multiple-crew-roles` e `crew-not-found`.
 - Avviso nell'app solo per gli equipaggi in almeno un campionato.
 - `bot-unavailable` si toglie dai problemi dell'equipaggio.
-- Task 4 (scelta da elenco): facoltativo, non parte senza il tuo sì.
+- Task 4 (scelta da elenco): sì.
 
 ## Domande aperte
-- Task 4 sì o no.
+- Nessuna.

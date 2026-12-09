@@ -4,7 +4,7 @@ Spec: `docs/specs/ruolo-equipaggio.md`. Fase 9 di `docs/plans/setup-workflow.md`
 
 Un task = un branch = una PR (skill `/task`). È un task di sicurezza: PR, commit e commenti restano generici (vedi `/task`, passo 8), es. «l'equipaggio si riconosce solo dall'ID del ruolo collegato».
 
-I task 1 e 2 non cambiano il comportamento del server e si possono unire subito. Il task 3 toglie il riconoscimento dal nome: la sua PR si unisce **solo dopo** i passi 1-4 dell'«Ordine di pubblicazione» della spec. Il task 4 è facoltativo e parte solo con il sì di Niko.
+I task 1 e 2 non cambiano il comportamento del server e si possono unire subito. Il task 3 toglie il riconoscimento dal nome: la sua PR si unisce **solo dopo** i passi 1-4 dell'«Ordine di pubblicazione» della spec. Il task 4 (scelta del ruolo da elenco) l'ha scelto Niko.
 
 Nessuna migrazione: il vincolo unico su `crews.discord_role_id` c'è già dalla 0023 (spec, «Stato attuale»).
 
@@ -42,15 +42,15 @@ Nessuna migrazione: il vincolo unico su `crews.discord_role_id` c'è già dalla 
   - Dipende da: niente.
 
 - [ ] **3 · Server: l'equipaggio si riconosce solo dall'ID del ruolo collegato**
-  - **Prima di iniziare**: chiedere a Niko (1) l'esito dei passi 1-4 dell'«Ordine di pubblicazione» sul database online, (2) se ha deciso il task 4 (se sì, `discordGuildRoles.ts` non si elimina). Il branch si può preparare; se la conferma (1) manca, scriverlo in cima alla descrizione della PR: «da unire solo dopo che gli equipaggi online hanno tutti il ruolo collegato».
+  - **Prima di iniziare**: chiedere a Niko l'esito dei passi 1-4 dell'«Ordine di pubblicazione» sul database online. Il branch si può preparare; se la conferma manca, scriverlo in cima alla descrizione della PR: «da unire solo dopo che gli equipaggi online hanno tutti il ruolo collegato».
   - Obiettivo: criteri 1-6, 13, 19-20 della spec.
   - File:
     - `server/src/tickets/ticketCrewFromRoles.ts`: solo l'ID collegato; nessun ID collegato → `no-crew-role`; più equipaggi in campionato → `multiple-crew-roles`; ID collegato solo a equipaggi senza campionati → `crew-not-found` (oggi `findTicketCrewsByRoleIds` scarta quelle righe: va distinto «nessun ID collegato» da «collegato a un equipaggio senza campionati», es. restituendo anche le righe senza campionati); niente `discordFetch`/`env` se non servono più; commento aggiornato;
     - `server/src/tickets/ticketRepository.ts`: via `findTicketCrewByNumber`; `findTicketCrewsByRoleIds` adeguata;
     - `server/src/tickets/ticketHandlers.ts`, `server/src/protests/protestHandlers.ts`: chiamata adeguata; `crewProblemResponse` sempre 422;
-    - `server/src/siteAuth/discordGuildRoles.ts`: eliminato se il task 4 non è scelto (verificare con `rg` che non abbia altri usi);
+    - `server/src/siteAuth/discordGuildRoles.ts`: resta (lo usa il task 4); si toglie solo il suo uso nel riconoscimento;
     - `shared/disconnectionTicketRules.ts`: via `crewNumberFromRoleName` e `'bot-unavailable'` da `TicketCrewProblem`; commento di `DisconnectionTicketReport`;
-    - `server/src/http/jsonResponse.ts`: via `'bot-unavailable'` da `ApiErrorCode` se nessun'altra rotta lo usa;
+    - `server/src/http/jsonResponse.ts`: `'bot-unavailable'` resta in `ApiErrorCode` (lo usa il task 4);
     - `site/src/api/disconnectionTickets.ts`, `site/src/api/protests.ts`: via `'bot-unavailable'` da `CREW_PROBLEMS`;
     - `src/i18n/messages/{it,en,fr,de}.ts`: via le voci `bot-unavailable` del sito;
     - `CLAUDE.md`, `docs/architettura.md`, `docs/plans/conoscenze-approvate.md` (voce 26): la frase del criterio 19;
@@ -61,14 +61,14 @@ Nessuna migrazione: il vincolo unico su `crews.discord_role_id` c'è già dalla 
     - in `server/test/protestsApi.test.ts`: ruolo «#N …» non collegato → `no-crew-role` sul modulo e sull'invio;
     - altri test esistenti che si rompono: fermarsi e segnalarlo a Niko.
   - Chiusura: aggiungere e spuntare in `docs/plans/setup-workflow.md`, Fase 9, la voce «L'equipaggio si riconosce solo dall'ID del ruolo collegato (advisory privato): spec `docs/specs/ruolo-equipaggio.md`, piano `docs/plans/ruolo-equipaggio.md`», nello stesso commit dell'implementazione.
-  - Verifica: `cd server && npx vitest run test/disconnectionTicketsApi.test.ts test/protestsApi.test.ts test/crewsApi.test.ts` prima rosso poi verde; `rg -n "crewNumberFromRoleName|findTicketCrewByNumber"` senza risultati nel codice; `rg -n "bot-unavailable|fetchGuildRoleNames"` senza risultati nel codice (salvo il task 4 già fatto); `npm run check` verde; `npm run site:build` verde; prova manuale della spec (parte sito) in `server:dev` + `site:dev:local`.
+  - Verifica: `cd server && npx vitest run test/disconnectionTicketsApi.test.ts test/protestsApi.test.ts test/crewsApi.test.ts` prima rosso poi verde; `rg -n "crewNumberFromRoleName|findTicketCrewByNumber"` senza risultati nel codice; `rg -n "fetchGuildRoleNames"` senza usi in `server/src/tickets/` e `server/src/protests/`; `bot-unavailable` assente da `site/src/` e dalle voci del sito nei testi; `npm run check` verde; `npm run site:build` verde; prova manuale della spec (parte sito) in `server:dev` + `site:dev:local`.
   - Dipende da: task 2; conferma di Niko sul database online per l'unione della PR.
 
-- [ ] **4 · (Facoltativo, solo con il sì di Niko) App: scelta del ruolo da un elenco**
+- [ ] **4 · App: scelta del ruolo da un elenco**
   - Obiettivo: criteri 21-27 della spec.
   - File:
-    - `server/src/siteAuth/discordGuildRoles.ts`: oltre ai nomi, una funzione che restituisce `{ id, name }[]` senza `@everyone` (ID uguale a quello del server) e senza ruoli `managed`, con la stessa cache; se il task 3 l'ha già eliminato, si ripristina da `git` (stesso codice) ed estende;
-    - `server/src/crews/crewHandlers.ts` + `server/src/app.ts`: rotta `GET` solo Organizzazione (es. `/crews/discord-roles`; verificare che non si scontri con `/crews/:id`), 503 `bot-unavailable` se il bot non risponde; catalogo delle rotte nel commento di `app.ts`;
+    - `server/src/siteAuth/discordGuildRoles.ts`: oltre ai nomi, una funzione che restituisce `{ id, name }[]` senza `@everyone` (ID uguale a quello del server) e senza ruoli `managed`, con la stessa cache;
+    - `server/src/crews/crewHandlers.ts` + `server/src/app.ts`: rotta `GET` solo Organizzazione (es. `/crews/discord-roles`; verificare che non si scontri con `/crews/:id`), 503 `bot-unavailable` (codice già in `ApiErrorCode`) se il bot non risponde; catalogo delle rotte nel commento di `app.ts`;
     - `server/test/support/routeCatalog.ts`: la rotta in `PROTECTED_ROUTES` con `organization`;
     - `src/services/serverApi.ts` (o servizi degli equipaggi): chiamata e `bot-unavailable` in `ERROR_KIND_BY_SERVER_CODE`;
     - `src/features/crews/components/CrewFields/CrewFields.tsx` (+ hook): menu dei ruoli accanto alla casella, ruoli già usati segnati; con errore, testo del criterio 24 e solo la casella;
