@@ -14,7 +14,7 @@ interface CrewFilterBarProps {
   readonly championshipCatalog: ChampionshipCatalog;
 }
 
-/** Ricerca per numero o nome (si aggiorna a ogni carattere) e filtri per auto e campionato. */
+/** Ricerca per numero o nome (si aggiorna a ogni carattere) e filtri per auto, campionato e ruolo Discord da collegare. */
 export function CrewFilterBar({ filters, onFiltersChange, carCatalog, championshipCatalog }: CrewFilterBarProps) {
   const { messages } = useI18n();
   const listTexts = messages.crews.list;
@@ -29,6 +29,11 @@ export function CrewFilterBar({ filters, onFiltersChange, carCatalog, championsh
     ...championshipCatalog.championships.map(({ name }) => ({ value: name, label: name })),
     // Equipaggi che non partecipano a nessun campionato.
     { value: MISSING_VALUE_FILTER, label: messages.crews.noChampionship },
+  ];
+  const discordRoleOptions: { value: CrewFilters['discordRole']; label: string }[] = [
+    { value: '', label: listTexts.allDiscordRoles },
+    // Equipaggi in campionato senza ruolo collegato.
+    { value: MISSING_VALUE_FILTER, label: listTexts.missingDiscordRoleOption },
   ];
 
   return (
@@ -70,6 +75,18 @@ export function CrewFilterBar({ filters, onFiltersChange, carCatalog, championsh
               onFiltersChange({ ...filters, championship });
             }}
             onFocus={championshipCatalog.refresh}
+          />
+        )}
+      </FormField>
+      <FormField label={messages.crews.discordRole}>
+        {(controlProps) => (
+          <Select
+            id={controlProps.id}
+            value={filters.discordRole}
+            options={discordRoleOptions}
+            onValueChange={(discordRole) => {
+              onFiltersChange({ ...filters, discordRole });
+            }}
           />
         )}
       </FormField>

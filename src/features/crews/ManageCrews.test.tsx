@@ -29,9 +29,14 @@ const shownCrewNumbers = () =>
     .slice(1)
     .map((row) => within(row).getAllByRole('cell')[0]?.textContent);
 
+/** Elenco con il ruolo Discord collegato a 690 e 20; il 67 è ancora da collegare. */
+const LISTED_CREWS: SavedCrew[] = SAVED_CREWS.map((savedCrew) =>
+  savedCrew.number === 67 ? savedCrew : { ...savedCrew, discordRoleId: `157164190868858${savedCrew.number}` },
+);
+
 describe('Gestisci equipaggio: elenco', () => {
   beforeEach(() => {
-    vi.mocked(fetchCrews).mockResolvedValue({ isSuccess: true, value: SAVED_CREWS });
+    vi.mocked(fetchCrews).mockResolvedValue({ isSuccess: true, value: LISTED_CREWS });
   });
 
   it('mostra gli equipaggi per numero crescente e segnala i dati mancanti', async () => {
@@ -74,6 +79,26 @@ describe('Gestisci equipaggio: elenco', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Auto' }), 'Audi');
     expect(shownCrewNumbers()).toEqual(['67']);
     expect(screen.getByText('1 di 3 equipaggi')).toBeInTheDocument();
+  });
+
+  it('segnala e filtra gli equipaggi con il ruolo Discord da collegare', async () => {
+    const user = userEvent.setup();
+    renderApp(LIST_PATH);
+    await screen.findByRole('table');
+
+    const rowOf = (crewName: string) => screen.getByText(crewName).closest('tr') as HTMLElement;
+    expect(within(rowOf('Alberto Ciola Racing')).getByText('Dati mancanti: Ruolo Discord')).toBeInTheDocument();
+    expect(within(rowOf('GT Tribe Team Yellow')).queryByText(/Dati mancanti/)).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Ruolo Discord' }), 'Da collegare');
+    expect(shownCrewNumbers()).toEqual(['67']);
+    expect(screen.getByText('1 di 3 equipaggi')).toBeInTheDocument();
+
+    // Insieme a una ricerca senza risultati: «Azzera filtri» toglie anche il filtro del ruolo.
+    await user.type(screen.getByRole('textbox', { name: 'Cerca' }), '20');
+    await user.click(screen.getByRole('button', { name: 'Azzera filtri' }));
+    expect(screen.getByRole('combobox', { name: 'Ruolo Discord' })).toHaveDisplayValue('Tutti');
+    expect(shownCrewNumbers()).toEqual(['20', '67', '690']);
   });
 
   it('il tasto destro seleziona e deseleziona; Elimina chiede conferma e ricarica l’elenco', async () => {

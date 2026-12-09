@@ -30,7 +30,7 @@ export function CrewTable({ crews, sort, onSort, selectedCrewIds, onToggleSelect
   const { messages } = useI18n();
   const crewTexts = messages.crews;
   const listTexts = crewTexts.list;
-  const missingFieldNames = { car: crewTexts.car, color: crewTexts.color };
+  const missingFieldNames = { car: crewTexts.car, color: crewTexts.color, discordRole: crewTexts.discordRole };
   const renderSortableHeader = (column: CrewSortColumn) => (
     <SortableColumnHeader key={column} column={column} label={listTexts.columns[column]} currentSort={sort} onSort={onSort} />
   );

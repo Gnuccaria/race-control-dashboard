@@ -10,7 +10,7 @@ Nessuna migrazione: il vincolo unico su `crews.discord_role_id` c'è già dalla 
 
 ## Task
 
-- [ ] **1 · App: equipaggi con il ruolo da collegare**
+- [x] **1 · App: equipaggi con il ruolo da collegare**
   - Obiettivo: criteri 14-18 della spec.
   - File:
     - `src/features/crews/model/crewList.ts`:

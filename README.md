@@ -73,7 +73,7 @@ In tutte le tabelle valgono le stesse regole:
   - il **Ruolo Discord**: chi ha quel ruolo appartiene all'equipaggio per ticket e proteste del sito, anche se il ruolo cambia nome. Senza ruolo collegato, l'equipaggio si riconosce dal nome del ruolo, es. "#16 Vez Team Lime".
 
   Numero, nome e ruolo devono essere unici.
-- **Gestisci equipaggio**: tabella degli equipaggi con ricerca per numero o nome, filtri per auto e per campionato (anche "Nessuno"), e un avviso sugli equipaggi con dati mancanti (un campionato senza auto, il colore). Un equipaggio che compare in una gara, in una penalità o in un cambio pilota non si può eliminare.
+- **Gestisci equipaggio**: tabella degli equipaggi con ricerca per numero o nome, filtri per auto, per campionato (anche "Nessuno") e per **Ruolo Discord** ("Da collegare": equipaggi in campionato senza ruolo collegato), e un avviso sugli equipaggi con dati mancanti (un campionato senza auto, il colore, il ruolo Discord se l'equipaggio è in un campionato). Senza ruolo collegato i piloti dell'equipaggio non potranno mandare ticket né proteste dal sito: conviene collegarlo a tutti gli equipaggi in campionato. Un equipaggio che compare in una gara, in una penalità o in un cambio pilota non si può eliminare.
 
 ### Strumenti pre-gara
 
