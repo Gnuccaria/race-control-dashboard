@@ -27,6 +27,11 @@ const ENGLISH_GREETINGS: Record<DayPeriod, readonly Greeting[]> = {
 /** Corpo della richiesta oltre il limite (413 request-too-large): stesso testo nell'app e nei moduli del sito. */
 const REQUEST_TOO_LARGE_TEXT = 'The content you sent is too large: shorten it and try again.';
 
+/** Equipaggio di chi scrive dal sito non riconosciuto dal ruolo collegato: stessi testi nel modulo e negli invii. */
+const NO_CREW_ROLE_TEXT = 'None of your Discord roles is linked to a crew: contact the league organisers to have it linked.';
+const MULTIPLE_CREW_ROLES_TEXT = 'You have the Discord roles of more than one crew: contact the league organisers so that you keep only one.';
+const CREW_NOT_FOUND_TEXT = 'Your crew is not in any championship: contact the league organisers.';
+
 export const en: Messages = {
   app: {
     skipToContent: 'Skip to content',
@@ -731,7 +736,7 @@ export const en: Messages = {
         crew: 'Crew involved',
         crewHint: 'Taken from your Discord crew role: it cannot be changed.',
         crewLoading: 'Reading your Discord role…',
-        crewProblems: { 'no-crew-role': 'You do not have a crew role on the Discord server (e.g. “#16 Vez Team Lime”): ask Race Control to assign it.', 'multiple-crew-roles': 'You have more than one crew role on the Discord server: ask Race Control to keep only one.', 'crew-not-found': 'Your crew role does not match any championship crew: let Race Control know.', 'bot-unavailable': 'Unable to read the Discord server roles right now: try again shortly.', 'server-outdated': 'The online server is not up to date: it needs to be republished (npm run deploy in the server folder).', 'too-many-requests': 'Too many requests from this network in a short time: wait a minute and try again.', 'unavailable': 'Unable to read your crew: try again shortly.' },
+        crewProblems: { 'no-crew-role': NO_CREW_ROLE_TEXT, 'multiple-crew-roles': MULTIPLE_CREW_ROLES_TEXT, 'crew-not-found': CREW_NOT_FOUND_TEXT, 'bot-unavailable': 'Unable to read the Discord server roles right now: try again shortly.', 'server-outdated': 'The online server is not up to date: it needs to be republished (npm run deploy in the server folder).', 'too-many-requests': 'Too many requests from this network in a short time: wait a minute and try again.', 'unavailable': 'Unable to read your crew: try again shortly.' },
         position: 'Position',
         positionHint: 'From 1 to 14, at the time of the disconnection.',
         positionInvalid: 'Enter a whole number from 1 to 14.',
@@ -749,7 +754,7 @@ export const en: Messages = {
         confirmDescription: 'The data is final: it cannot be changed after sending.',
         confirm: 'Confirm',
         cancel: 'Cancel',
-        errors: { 'signed-out': 'Your sign-in has expired: sign in with Discord again and send the ticket.', 'not-guild-member': 'This Discord account is not a member of the league\'s server.', 'invalid': 'Some data is not valid: check it and try again.', 'closed': 'Race Control has closed disconnection ticket submissions.', 'too-many-tickets': 'You already have 3 pending tickets: wait for Race Control to handle them.', 'too-many-requests': 'Too many requests from this network in a short time: wait a minute and try again.', 'request-too-large': REQUEST_TOO_LARGE_TEXT, 'unavailable': 'Sending failed: try again shortly.', 'no-crew-role': 'You do not have a crew role on the Discord server (e.g. “#16 Vez Team Lime”): ask Race Control to assign it.', 'multiple-crew-roles': 'You have more than one crew role on the Discord server: ask Race Control to keep only one.', 'crew-not-found': 'Your crew role does not match any championship crew: let Race Control know.', 'bot-unavailable': 'Unable to read the Discord server roles right now: try again shortly.', 'not-found': 'Ticket not found.' },
+        errors: { 'signed-out': 'Your sign-in has expired: sign in with Discord again and send the ticket.', 'not-guild-member': 'This Discord account is not a member of the league\'s server.', 'invalid': 'Some data is not valid: check it and try again.', 'closed': 'Race Control has closed disconnection ticket submissions.', 'too-many-tickets': 'You already have 3 pending tickets: wait for Race Control to handle them.', 'too-many-requests': 'Too many requests from this network in a short time: wait a minute and try again.', 'request-too-large': REQUEST_TOO_LARGE_TEXT, 'unavailable': 'Sending failed: try again shortly.', 'no-crew-role': NO_CREW_ROLE_TEXT, 'multiple-crew-roles': MULTIPLE_CREW_ROLES_TEXT, 'crew-not-found': CREW_NOT_FOUND_TEXT, 'bot-unavailable': 'Unable to read the Discord server roles right now: try again shortly.', 'not-found': 'Ticket not found.' },
       },
     },
     protest: {
@@ -792,7 +797,7 @@ export const en: Messages = {
         youtubeInvalid: 'This is not a link to a YouTube video.',
         uploading: (percent: number) => `Uploading video: ${percent}%`,
         videoProblems: { 'too-large': 'it is over 100 MB.', 'invalid-type': 'the format is not supported.', 'expired': 'the time to upload it has expired.', 'storage-unavailable': 'video uploads are not active on the server yet.', 'unavailable': 'the upload failed.', 'already-added': 'a video had already been uploaded.' },
-        errors: { 'signed-out': 'Your sign-in has expired: sign in again with Discord and send the protest.', 'not-guild-member': 'This Discord account is not on the league server.', 'invalid': 'Some details are not valid: check them and try again.', 'too-many-protests': 'You have already sent 10 protests in the last 24 hours: try again later.', 'too-many-requests': 'Too many requests from this network in a short time: wait a minute and try again.', 'request-too-large': REQUEST_TOO_LARGE_TEXT, 'unavailable': 'Sending failed: try again shortly.', 'no-crew-role': 'You do not have a crew role on the Discord server (e.g. “#16 Vez Team Lime”): ask Race Control to assign it.', 'multiple-crew-roles': 'You have more than one crew role on the Discord server: ask Race Control to keep only one.', 'crew-not-found': 'Your crew role does not match any championship crew: let Race Control know.', 'bot-unavailable': 'Unable to read the Discord server roles right now: try again shortly.', 'not-found': 'Protest not found.', 'already-added': 'This video has already been added.', 'expired': '24 hours have passed since sending: videos can no longer be added.' },
+        errors: { 'signed-out': 'Your sign-in has expired: sign in again with Discord and send the protest.', 'not-guild-member': 'This Discord account is not on the league server.', 'invalid': 'Some details are not valid: check them and try again.', 'too-many-protests': 'You have already sent 10 protests in the last 24 hours: try again later.', 'too-many-requests': 'Too many requests from this network in a short time: wait a minute and try again.', 'request-too-large': REQUEST_TOO_LARGE_TEXT, 'unavailable': 'Sending failed: try again shortly.', 'no-crew-role': NO_CREW_ROLE_TEXT, 'multiple-crew-roles': MULTIPLE_CREW_ROLES_TEXT, 'crew-not-found': CREW_NOT_FOUND_TEXT, 'bot-unavailable': 'Unable to read the Discord server roles right now: try again shortly.', 'not-found': 'Protest not found.', 'already-added': 'This video has already been added.', 'expired': '24 hours have passed since sending: videos can no longer be added.' },
         submit: 'Send protest',
         sending: 'Sending…',
         confirmTitle: 'Send the protest?',
