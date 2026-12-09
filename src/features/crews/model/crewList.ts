@@ -23,12 +23,20 @@ export interface CrewFilters {
   readonly carId: string;
   /** Campionato a cui partecipa; MISSING_VALUE_FILTER = nessun campionato; '' = tutti. */
   readonly championship: CrewChampionship | typeof MISSING_VALUE_FILTER | '';
+  /** Ruolo Discord: MISSING_VALUE_FILTER = da collegare (vedi isDiscordRoleMissing); '' = tutti. */
+  readonly discordRole: typeof MISSING_VALUE_FILTER | '';
 }
 
-export const EMPTY_CREW_FILTERS: CrewFilters = { searchText: '', carId: '', championship: '' };
+export const EMPTY_CREW_FILTERS: CrewFilters = { searchText: '', carId: '', championship: '', discordRole: '' };
 
 export const hasActiveFilters = (filters: CrewFilters): boolean =>
-  filters.searchText.trim() !== '' || filters.carId !== '' || filters.championship !== '';
+  filters.searchText.trim() !== '' || filters.carId !== '' || filters.championship !== '' || filters.discordRole !== '';
+
+/**
+ * Ruolo Discord da collegare: l'equipaggio partecipa ad almeno un campionato ma non ha il ruolo.
+ * Senza ruolo collegato i suoi piloti non possono mandare ticket né proteste dal sito; senza campionati non potrebbero comunque.
+ */
+const isDiscordRoleMissing = (crew: SavedCrew): boolean => crew.championships.length > 0 && !crew.discordRoleId;
 
 /** "Café" e "cafe", "GT  Tribe" e "gt tribe" sono uguali per la ricerca. */
 const toSearchKey = (text: string): string =>
@@ -60,7 +68,8 @@ export function filterCrews(crews: readonly SavedCrew[], filters: CrewFilters): 
     (crew) =>
       (searchKey === '' || String(crew.number).includes(searchKey) || toSearchKey(crew.name).includes(searchKey)) &&
       matchesCarFilter(crew, filters.carId) &&
-      matchesChampionshipFilter(crew, filters.championship),
+      matchesChampionshipFilter(crew, filters.championship) &&
+      (filters.discordRole === '' || isDiscordRoleMissing(crew)),
   );
 }
 
@@ -102,12 +111,16 @@ export function sortCrews(
   return [...crews].sort((first, second) => compareColumn(first, second) || first.number - second.number);
 }
 
-export type MissingCrewField = 'car' | 'color';
+export type MissingCrewField = 'car' | 'color' | 'discordRole';
 
-/** Dati ancora vuoti (es. equipaggi importati da CSV): un campionato senza auto, il colore. Mostrano l'avviso nell'elenco. */
+/**
+ * Dati ancora vuoti (es. equipaggi importati da CSV): un campionato senza auto, il colore, il ruolo Discord da collegare.
+ * Mostrano l'avviso nell'elenco.
+ */
 export function findMissingCrewFields(crew: SavedCrew): MissingCrewField[] {
   const missingFields: MissingCrewField[] = [];
   if (crew.championships.some((entry) => entry.carId === null)) missingFields.push('car');
   if (crew.color === null) missingFields.push('color');
+  if (isDiscordRoleMissing(crew)) missingFields.push('discordRole');
   return missingFields;
 }
