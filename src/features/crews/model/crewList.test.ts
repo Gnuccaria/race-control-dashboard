@@ -6,6 +6,7 @@ import {
   filterCrews,
   findMissingCrewFields,
   hasActiveFilters,
+  MISSING_VALUE_FILTER,
   sortCrews,
   toggleCrewSort,
 } from './crewList';
@@ -111,10 +112,10 @@ describe('filtri', () => {
     // Senza campionati e senza ruolo: non può scrivere dal sito, non è da collegare.
     const noChampionshipWithoutRole = { ...(CREWS[4] as SavedCrew), discordRoleId: null };
     const crews = [CREWS[0] as SavedCrew, withoutRole, emptyRole, noChampionshipWithoutRole];
-    expect(numbersOf(filterCrews(crews, { ...EMPTY_CREW_FILTERS, discordRole: 'missing' }))).toEqual([20, 21]);
+    expect(numbersOf(filterCrews(crews, { ...EMPTY_CREW_FILTERS, discordRole: MISSING_VALUE_FILTER }))).toEqual([20, 21]);
     expect(numbersOf(filterCrews(crews, { ...EMPTY_CREW_FILTERS, discordRole: '' }))).toEqual([690, 20, 21, 120]);
-    expect(numbersOf(filterCrews(crews, { ...EMPTY_CREW_FILTERS, discordRole: 'missing', searchText: 'yellow' }))).toEqual([20]);
-    expect(hasActiveFilters({ ...EMPTY_CREW_FILTERS, discordRole: 'missing' })).toBe(true);
+    expect(numbersOf(filterCrews(crews, { ...EMPTY_CREW_FILTERS, discordRole: MISSING_VALUE_FILTER, searchText: 'yellow' }))).toEqual([20]);
+    expect(hasActiveFilters({ ...EMPTY_CREW_FILTERS, discordRole: MISSING_VALUE_FILTER })).toBe(true);
   });
 });
 

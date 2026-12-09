@@ -93,6 +93,12 @@ describe('Gestisci equipaggio: elenco', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Ruolo Discord' }), 'Da collegare');
     expect(shownCrewNumbers()).toEqual(['67']);
     expect(screen.getByText('1 di 3 equipaggi')).toBeInTheDocument();
+
+    // Insieme a una ricerca senza risultati: «Azzera filtri» toglie anche il filtro del ruolo.
+    await user.type(screen.getByRole('textbox', { name: 'Cerca' }), '20');
+    await user.click(screen.getByRole('button', { name: 'Azzera filtri' }));
+    expect(screen.getByRole('combobox', { name: 'Ruolo Discord' })).toHaveDisplayValue('Tutti');
+    expect(shownCrewNumbers()).toEqual(['20', '67', '690']);
   });
 
   it('il tasto destro seleziona e deseleziona; Elimina chiede conferma e ricarica l’elenco', async () => {
