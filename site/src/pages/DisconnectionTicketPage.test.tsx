@@ -52,6 +52,16 @@ describe('pagina Ticket: lettura dell\'equipaggio', () => {
     expect(endExpiredSiteSession).not.toHaveBeenCalled();
   });
 
+  it('nessun ruolo collegato a un equipaggio: dice di contattare l\'Organizzazione', async () => {
+    tokenResult({ status: 'ready', accessToken: 'site-token' });
+    vi.mocked(fetchMyTicketCrew).mockResolvedValue({ isSuccess: false, problem: 'no-crew-role' });
+    renderPage();
+    expect(
+      await screen.findByText('Nessun tuo ruolo Discord è collegato a un equipaggio: contatta l\'Organizzazione per farlo collegare.'),
+    ).toBeInTheDocument();
+    expect(endExpiredSiteSession).not.toHaveBeenCalled();
+  });
+
   it('accesso finito (signed-out): fa uscire', async () => {
     tokenResult({ status: 'signed-out' });
     renderPage();
