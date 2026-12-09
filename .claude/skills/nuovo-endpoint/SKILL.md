@@ -14,7 +14,7 @@ Spunta ogni punto, o scrivi perché non serve. Prima leggi una rotta simile già
    - piloti sul sito: `authorizeSiteMember` (`server/src/siteAuth/siteDiscordAuth.ts`);
    - rotta pubblica solo se la spec lo dice esplicitamente.
 3. **Prefisso nuovo** → aggiungilo a `assets.run_worker_first` in `server/wrangler.jsonc`, altrimenti su Cloudflare risponde la pagina del sito. Lo controlla `server/test/workerRoutes.test.ts`.
-4. **Limite del corpo**: `readJsonBody` (`server/src/http/readJsonBody.ts`) accetta al massimo 2 KB. Per corpi più grandi usa o crea una costante `MAX_*_BODY_BYTES` (stesso file, o nel gestore come `MAX_PROTEST_BODY_BYTES`), dimensionata sul caso reale e non «grande per sicurezza».
+4. **Limite del corpo**: `readJsonBody` (`server/src/http/readJsonBody.ts`) accetta al massimo 2 KB. Per corpi più grandi usa o crea una costante `MAX_*_BODY_BYTES` (stesso file, o nel gestore come `MAX_PROTEST_BODY_BYTES`), dimensionata sul caso reale e non «grande per sicurezza». Oltre il limite il server risponde 413 `request-too-large` senza leggere il resto del corpo; con `.catch` sul corpo usa `readJsonBodyOrNull`, che non inghiotte il 413.
 5. **Convalide e calcoli** in `shared/` (controlli di base in `shared/valueRules.ts`); il server li ricontrolla sempre, anche se l'app li fa già.
 6. **Orari** in ora italiana con `shared/raceSchedule.ts`.
 7. **Schema del database** cambiato → skill `migrazione`.

@@ -24,6 +24,9 @@ const GERMAN_GREETINGS: Record<DayPeriod, readonly Greeting[]> = {
   ],
 };
 
+/** Corpo della richiesta oltre il limite (413 request-too-large): stesso testo nell'app e nei moduli del sito. */
+const REQUEST_TOO_LARGE_TEXT = 'Der gesendete Inhalt ist zu groß: Kürze ihn und versuche es erneut.';
+
 export const de: Messages = {
   app: {
     skipToContent: 'Zum Inhalt springen',
@@ -412,6 +415,7 @@ export const de: Messages = {
     'server-unreachable': 'Der Server ist nicht erreichbar. Prüfe, ob er läuft, und versuche es erneut.',
     'discord-unavailable': 'Der Server kann deine Discord-Rolle gerade nicht prüfen. Versuche es gleich noch einmal.',
     'too-many-requests': 'Zu viele Anfragen aus diesem Netzwerk in kurzer Zeit: Warte eine Minute und versuche es erneut.',
+    'request-too-large': REQUEST_TOO_LARGE_TEXT,
     'not-found': 'Nicht gefunden: Der Eintrag wurde möglicherweise gelöscht.',
     unexpected: 'Der Server hat mit einem unerwarteten Fehler geantwortet. Versuche es erneut.',
     'crew-in-race-results': 'Einige ausgewählte Crews stehen in einem Rennergebnis: Entferne sie zuerst aus den Rennen.',
@@ -781,7 +785,7 @@ export const de: Messages = {
         confirmDescription: 'Die Daten sind endgültig: Nach dem Senden können sie nicht mehr geändert werden.',
         confirm: 'Bestätigen',
         cancel: 'Abbrechen',
-        errors: { 'signed-out': 'Deine Anmeldung ist abgelaufen: Melde dich erneut mit Discord an und sende das Ticket.', 'not-guild-member': 'Dieses Discord-Konto ist kein Mitglied des Liga-Servers.', 'invalid': 'Einige Angaben sind ungültig: Prüfe sie und versuche es erneut.', 'closed': 'Die Rennleitung hat das Senden von Verbindungsabbruch-Tickets geschlossen.', 'too-many-tickets': 'Du hast bereits 3 offene Tickets: Warte, bis die Rennleitung sie bearbeitet.', 'too-many-requests': 'Zu viele Anfragen aus diesem Netzwerk in kurzer Zeit: Warte eine Minute und versuche es erneut.', 'unavailable': 'Senden fehlgeschlagen: Versuche es gleich noch einmal.', 'no-crew-role': 'Du hast auf dem Discord-Server keine Teamrolle (z. B. „#16 Vez Team Lime“): Bitte die Rennleitung, sie dir zuzuweisen.', 'multiple-crew-roles': 'Du hast auf dem Discord-Server mehrere Teamrollen: Bitte die Rennleitung, nur eine zu behalten.', 'crew-not-found': 'Deine Teamrolle passt zu keinem Team der Meisterschaften: Gib der Rennleitung Bescheid.', 'bot-unavailable': 'Die Rollen des Discord-Servers können gerade nicht gelesen werden: Versuche es gleich noch einmal.', 'not-found': 'Ticket nicht gefunden.' },
+        errors: { 'signed-out': 'Deine Anmeldung ist abgelaufen: Melde dich erneut mit Discord an und sende das Ticket.', 'not-guild-member': 'Dieses Discord-Konto ist kein Mitglied des Liga-Servers.', 'invalid': 'Einige Angaben sind ungültig: Prüfe sie und versuche es erneut.', 'closed': 'Die Rennleitung hat das Senden von Verbindungsabbruch-Tickets geschlossen.', 'too-many-tickets': 'Du hast bereits 3 offene Tickets: Warte, bis die Rennleitung sie bearbeitet.', 'too-many-requests': 'Zu viele Anfragen aus diesem Netzwerk in kurzer Zeit: Warte eine Minute und versuche es erneut.', 'request-too-large': REQUEST_TOO_LARGE_TEXT, 'unavailable': 'Senden fehlgeschlagen: Versuche es gleich noch einmal.', 'no-crew-role': 'Du hast auf dem Discord-Server keine Teamrolle (z. B. „#16 Vez Team Lime“): Bitte die Rennleitung, sie dir zuzuweisen.', 'multiple-crew-roles': 'Du hast auf dem Discord-Server mehrere Teamrollen: Bitte die Rennleitung, nur eine zu behalten.', 'crew-not-found': 'Deine Teamrolle passt zu keinem Team der Meisterschaften: Gib der Rennleitung Bescheid.', 'bot-unavailable': 'Die Rollen des Discord-Servers können gerade nicht gelesen werden: Versuche es gleich noch einmal.', 'not-found': 'Ticket nicht gefunden.' },
       },
     },
     protest: {
@@ -824,7 +828,7 @@ export const de: Messages = {
         youtubeInvalid: 'Das ist kein Link zu einem YouTube-Video.',
         uploading: (percent: number) => `Video wird hochgeladen: ${percent} %`,
         videoProblems: { 'too-large': 'Es ist größer als 100 MB.', 'invalid-type': 'Das Format wird nicht unterstützt.', 'expired': 'Die Zeit zum Hochladen ist abgelaufen.', 'storage-unavailable': 'Das Hochladen von Videos ist auf dem Server noch nicht aktiv.', 'unavailable': 'Das Hochladen ist fehlgeschlagen.', 'already-added': 'Es war bereits ein Video hochgeladen.' },
-        errors: { 'signed-out': 'Deine Anmeldung ist abgelaufen: Melde dich erneut mit Discord an und sende den Protest.', 'not-guild-member': 'Dieses Discord-Konto ist nicht auf dem Server der Liga.', 'invalid': 'Einige Angaben sind ungültig: Prüfe sie und versuche es erneut.', 'too-many-protests': 'Du hast in den letzten 24 Stunden bereits 10 Proteste gesendet: Versuche es später erneut.', 'too-many-requests': 'Zu viele Anfragen aus diesem Netzwerk in kurzer Zeit: Warte eine Minute und versuche es erneut.', 'unavailable': 'Senden fehlgeschlagen: Versuche es gleich noch einmal.', 'no-crew-role': 'Du hast auf dem Discord-Server keine Teamrolle (z. B. „#16 Vez Team Lime“): Bitte die Rennleitung, sie dir zuzuweisen.', 'multiple-crew-roles': 'Du hast auf dem Discord-Server mehrere Teamrollen: Bitte die Rennleitung, nur eine zu behalten.', 'crew-not-found': 'Deine Teamrolle passt zu keinem Team der Meisterschaften: Gib der Rennleitung Bescheid.', 'bot-unavailable': 'Die Rollen des Discord-Servers können gerade nicht gelesen werden: Versuche es gleich noch einmal.', 'not-found': 'Protest nicht gefunden.', 'already-added': 'Dieses Video wurde bereits hinzugefügt.', 'expired': 'Seit dem Senden sind 24 Stunden vergangen: Videos können nicht mehr hinzugefügt werden.' },
+        errors: { 'signed-out': 'Deine Anmeldung ist abgelaufen: Melde dich erneut mit Discord an und sende den Protest.', 'not-guild-member': 'Dieses Discord-Konto ist nicht auf dem Server der Liga.', 'invalid': 'Einige Angaben sind ungültig: Prüfe sie und versuche es erneut.', 'too-many-protests': 'Du hast in den letzten 24 Stunden bereits 10 Proteste gesendet: Versuche es später erneut.', 'too-many-requests': 'Zu viele Anfragen aus diesem Netzwerk in kurzer Zeit: Warte eine Minute und versuche es erneut.', 'request-too-large': REQUEST_TOO_LARGE_TEXT, 'unavailable': 'Senden fehlgeschlagen: Versuche es gleich noch einmal.', 'no-crew-role': 'Du hast auf dem Discord-Server keine Teamrolle (z. B. „#16 Vez Team Lime“): Bitte die Rennleitung, sie dir zuzuweisen.', 'multiple-crew-roles': 'Du hast auf dem Discord-Server mehrere Teamrollen: Bitte die Rennleitung, nur eine zu behalten.', 'crew-not-found': 'Deine Teamrolle passt zu keinem Team der Meisterschaften: Gib der Rennleitung Bescheid.', 'bot-unavailable': 'Die Rollen des Discord-Servers können gerade nicht gelesen werden: Versuche es gleich noch einmal.', 'not-found': 'Protest nicht gefunden.', 'already-added': 'Dieses Video wurde bereits hinzugefügt.', 'expired': 'Seit dem Senden sind 24 Stunden vergangen: Videos können nicht mehr hinzugefügt werden.' },
         submit: 'Protest einreichen',
         sending: 'Wird gesendet…',
         confirmTitle: 'Protest einreichen?',

@@ -6,7 +6,7 @@ Un task = un branch = una PR (skill `/task`). È un task di sicurezza: PR, commi
 
 ## Task
 
-- [ ] **1 · `readJsonBody` in streaming con rifiuto 413 e testo nell'app e nel sito**
+- [x] **1 · `readJsonBody` in streaming con rifiuto 413 e testo nell'app e nel sito**
   - Obiettivo: criteri 1–11 della spec.
   - File:
     - `server/src/http/readJsonBody.ts`:

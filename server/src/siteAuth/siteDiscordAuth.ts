@@ -3,7 +3,7 @@ import type { Env } from '../env';
 import { readPlausibleBearerToken } from '../auth/bearerTokenShape';
 import { jsonResponse, RATE_LIMIT_RETRY_AFTER_SECONDS } from '../http/jsonResponse';
 import { type DiscordCheckLimit, discordCheckLimitOf, isDiscordCheckAllowed } from '../http/rateLimitKey';
-import { readJsonBody } from '../http/readJsonBody';
+import { readJsonBodyOrNull } from '../http/readJsonBody';
 import { describeDiscordFailure, fetchWithDiscordRetry, hashToken } from '../discord/discordRateLimit';
 import { clearRejectedTokensForTests, lookupGuildMember } from '../discord/guildMemberLookup';
 
@@ -193,7 +193,7 @@ async function toSession(discordFetch: DiscordFetch, env: Env, tokens: DiscordTo
 }
 
 async function readStringFields<Field extends string>(request: Request, fields: readonly Field[]): Promise<Record<Field, string>> {
-  const body = (await readJsonBody(request, MAX_SITE_AUTH_BODY_BYTES).catch(() => null)) as Record<string, unknown> | null;
+  const body = (await readJsonBodyOrNull(request, MAX_SITE_AUTH_BODY_BYTES)) as Record<string, unknown> | null;
   const values = {} as Record<Field, string>;
   for (const field of fields) {
     const value = body?.[field];

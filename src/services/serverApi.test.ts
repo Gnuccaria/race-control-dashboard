@@ -41,4 +41,18 @@ describe('richieste al server', () => {
     expect(serverErrorText(messages, 'unexpected')).toContain('GET /championships → HTTP 200, risposta non JSON');
     expect(serverErrorText(messages, 'not-found')).toBe(messages.serverErrors['not-found']);
   });
+
+  it('un corpo troppo grande (413 request-too-large) ha il suo messaggio, non «errore imprevisto»', async () => {
+    vi.mocked(tauriFetch).mockResolvedValue(Response.json({ error: { code: 'request-too-large' } }, { status: 413 }));
+    const result = await requestServerApi({ method: 'POST', path: '/cars/refresh', body: {} }, readName);
+    expect(result).toEqual({ isSuccess: false, errorKind: 'request-too-large' });
+    expect(serverErrorText(messages, 'request-too-large')).toBe('Il contenuto inviato è troppo grande: accorcialo e riprova.');
+  });
+
+  it.each(Object.entries(MESSAGES_BY_LOCALE))('il sito (%s) mostra per request-too-large lo stesso testo dell\'app', (_locale, localeMessages) => {
+    const appText = localeMessages.serverErrors['request-too-large'];
+    expect(appText).toBeTruthy();
+    expect(localeMessages.site.disconnectionTicket.form.errors['request-too-large']).toBe(appText);
+    expect(localeMessages.site.protest.form.errors['request-too-large']).toBe(appText);
+  });
 });

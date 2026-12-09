@@ -25,6 +25,9 @@ const ITALIAN_GREETINGS: Record<DayPeriod, readonly Greeting[]> = {
   ],
 };
 
+/** Corpo della richiesta oltre il limite (413 request-too-large): stesso testo nell'app e nei moduli del sito. */
+const REQUEST_TOO_LARGE_TEXT = 'Il contenuto inviato è troppo grande: accorcialo e riprova.';
+
 /**
  * Catalogo di riferimento: definisce la forma del tipo Messages.
  * Gli altri cataloghi devono avere esattamente le stesse chiavi (lo verifica TypeScript).
@@ -419,6 +422,7 @@ export const it = {
     'server-unreachable': 'Impossibile contattare il server. Controlla che sia avviato e riprova.',
     'discord-unavailable': 'Il server non riesce a verificare il tuo ruolo su Discord in questo momento. Riprova tra poco.',
     'too-many-requests': 'Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.',
+    'request-too-large': REQUEST_TOO_LARGE_TEXT,
     'not-found': 'Dato non trovato: potrebbe essere stato eliminato.',
     unexpected: 'Il server ha risposto con un errore imprevisto. Riprova.',
     'crew-in-race-results': "Alcuni equipaggi selezionati compaiono in un ordine di arrivo: toglili prima dalle gare.",
@@ -796,7 +800,7 @@ export const it = {
         confirmDescription: 'I dati sono definitivi: dopo l\'invio non potranno essere modificati.',
         confirm: 'Conferma',
         cancel: 'Annulla',
-        errors: { 'signed-out': 'L\'accesso è scaduto: accedi di nuovo con Discord e invia il ticket.', 'not-guild-member': 'Questo account Discord non fa parte del server della lega.', 'invalid': 'Alcuni dati non sono validi: controllali e riprova.', 'closed': 'L\'invio dei ticket di disconnessione è stato chiuso dalla direzione gara.', 'too-many-tickets': 'Hai già 3 ticket in attesa: aspetta che la direzione gara li gestisca.', 'too-many-requests': 'Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.', 'unavailable': 'Invio non riuscito: riprova tra poco.', 'no-crew-role': 'Nel server Discord non hai un ruolo di equipaggio (es. «#16 Vez Team Lime»): chiedi alla direzione gara di assegnartelo.', 'multiple-crew-roles': 'Nel server Discord hai più ruoli di equipaggio: chiedi alla direzione gara di lasciarne uno solo.', 'crew-not-found': 'Il tuo ruolo di equipaggio non corrisponde a nessun equipaggio dei campionati: avvisa la direzione gara.', 'bot-unavailable': 'Non riesco a leggere i ruoli del server Discord in questo momento: riprova tra poco.', 'not-found': 'Ticket non trovato.' },
+        errors: { 'signed-out': 'L\'accesso è scaduto: accedi di nuovo con Discord e invia il ticket.', 'not-guild-member': 'Questo account Discord non fa parte del server della lega.', 'invalid': 'Alcuni dati non sono validi: controllali e riprova.', 'closed': 'L\'invio dei ticket di disconnessione è stato chiuso dalla direzione gara.', 'too-many-tickets': 'Hai già 3 ticket in attesa: aspetta che la direzione gara li gestisca.', 'too-many-requests': 'Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.', 'request-too-large': REQUEST_TOO_LARGE_TEXT, 'unavailable': 'Invio non riuscito: riprova tra poco.', 'no-crew-role': 'Nel server Discord non hai un ruolo di equipaggio (es. «#16 Vez Team Lime»): chiedi alla direzione gara di assegnartelo.', 'multiple-crew-roles': 'Nel server Discord hai più ruoli di equipaggio: chiedi alla direzione gara di lasciarne uno solo.', 'crew-not-found': 'Il tuo ruolo di equipaggio non corrisponde a nessun equipaggio dei campionati: avvisa la direzione gara.', 'bot-unavailable': 'Non riesco a leggere i ruoli del server Discord in questo momento: riprova tra poco.', 'not-found': 'Ticket non trovato.' },
       },
     },
     protest: {
@@ -839,7 +843,7 @@ export const it = {
         youtubeInvalid: 'Non è un link a un video YouTube.',
         uploading: (percent: number) => `Caricamento del video: ${percent}%`,
         videoProblems: { 'too-large': 'supera i 100 MB.', 'invalid-type': 'il formato non è supportato.', 'expired': 'il tempo per caricarlo è scaduto.', 'storage-unavailable': 'il caricamento dei video non è ancora attivo sul server.', 'unavailable': 'il caricamento non è riuscito.', 'already-added': 'un video era già stato caricato.' },
-        errors: { 'signed-out': 'L\'accesso è scaduto: accedi di nuovo con Discord e invia la protesta.', 'not-guild-member': 'Questo account Discord non fa parte del server della lega.', 'invalid': 'Alcuni dati non sono validi: controllali e riprova.', 'too-many-protests': 'Hai già inviato 10 proteste nelle ultime 24 ore: riprova più tardi.', 'too-many-requests': 'Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.', 'unavailable': 'Invio non riuscito: riprova tra poco.', 'no-crew-role': 'Nel server Discord non hai un ruolo di equipaggio (es. «#16 Vez Team Lime»): chiedi alla direzione gara di assegnartelo.', 'multiple-crew-roles': 'Nel server Discord hai più ruoli di equipaggio: chiedi alla direzione gara di lasciarne uno solo.', 'crew-not-found': 'Il tuo ruolo di equipaggio non corrisponde a nessun equipaggio dei campionati: avvisa la direzione gara.', 'bot-unavailable': 'Non riesco a leggere i ruoli del server Discord in questo momento: riprova tra poco.', 'not-found': 'Protesta non trovata.', 'already-added': 'Questo video è già stato aggiunto.', 'expired': 'Sono passate 24 ore dall\'invio: non si possono più aggiungere video.' },
+        errors: { 'signed-out': 'L\'accesso è scaduto: accedi di nuovo con Discord e invia la protesta.', 'not-guild-member': 'Questo account Discord non fa parte del server della lega.', 'invalid': 'Alcuni dati non sono validi: controllali e riprova.', 'too-many-protests': 'Hai già inviato 10 proteste nelle ultime 24 ore: riprova più tardi.', 'too-many-requests': 'Troppe richieste in poco tempo da questa rete: attendi un minuto e riprova.', 'request-too-large': REQUEST_TOO_LARGE_TEXT, 'unavailable': 'Invio non riuscito: riprova tra poco.', 'no-crew-role': 'Nel server Discord non hai un ruolo di equipaggio (es. «#16 Vez Team Lime»): chiedi alla direzione gara di assegnartelo.', 'multiple-crew-roles': 'Nel server Discord hai più ruoli di equipaggio: chiedi alla direzione gara di lasciarne uno solo.', 'crew-not-found': 'Il tuo ruolo di equipaggio non corrisponde a nessun equipaggio dei campionati: avvisa la direzione gara.', 'bot-unavailable': 'Non riesco a leggere i ruoli del server Discord in questo momento: riprova tra poco.', 'not-found': 'Protesta non trovata.', 'already-added': 'Questo video è già stato aggiunto.', 'expired': 'Sono passate 24 ore dall\'invio: non si possono più aggiungere video.' },
         submit: 'Invia protesta',
         sending: 'Invio…',
         confirmTitle: 'Inviare la protesta?',

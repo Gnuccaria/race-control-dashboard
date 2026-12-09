@@ -6,6 +6,7 @@ import { createCrewHandlers } from './crews/crewHandlers';
 import type { Env } from './env';
 import { errorResponse, jsonResponse } from './http/jsonResponse';
 import { checkRateLimit } from './http/rateLimit';
+import { RequestBodyTooLargeError } from './http/readJsonBody';
 import { withSecurityHeaders } from './http/securityHeaders';
 import { createPenaltyHandlers } from './penalties/penaltyHandlers';
 import { publicRaceHandlers } from './public/publicRaceHandlers';
@@ -240,9 +241,14 @@ export function createApp(checkMembership?: MembershipChecker, discordFetch?: Di
     try {
       // Limite di frequenza prima di tutto: una richiesta oltre la soglia non verifica il token e non chiama Discord.
       response = (await checkRateLimit(request, env)) ?? (await route(request, env));
-    } catch (unexpectedError) {
-      console.error('Errore imprevisto', unexpectedError);
-      return errorResponse(500, 'unexpected');
+    } catch (routeError) {
+      // Corpo oltre il limite della rotta: un solo punto lo trasforma in 413, registrato nei log come gli altri errori.
+      if (routeError instanceof RequestBodyTooLargeError) {
+        response = errorResponse(413, 'request-too-large');
+      } else {
+        console.error('Errore imprevisto', routeError);
+        return errorResponse(500, 'unexpected');
+      }
     }
     // Ogni risposta d'errore finisce nei log (npx wrangler tail) con il suo codice, per capire cosa ha visto l'app.
     if (response.status >= 400) await logErrorResponse(request, response);
