@@ -14,19 +14,7 @@ const TICKET_COLUMNS = `
   disconnected_on_lap AS disconnectedOnLap, submitted_by_name AS submittedByName,
   submitted_by_username AS submittedByUsername, created_at AS createdAt`;
 
-/**
- * Equipaggio dal numero letto nel nome del ruolo ("#16 ..."), solo tra quelli senza un ruolo Discord collegato:
- * un equipaggio con il ruolo collegato si riconosce solo da quel ruolo.
- */
-export async function findTicketCrewByNumber(database: SqlDatabase, crewNumber: number): Promise<TicketCrewOption | null> {
-  const row = await database
-    .prepare(`${TICKET_CREW_SELECT} WHERE crews.number = ? AND crews.discord_role_id IS NULL`)
-    .bind(crewNumber)
-    .first<TicketCrewRow>();
-  return row ? toTicketCrew(row) : null;
-}
-
-/** Equipaggi che partecipano ad almeno un campionato, con i campionati separati da "|". */
+/** Equipaggi con i campionati separati da "|" (null se non ne hanno: vedi toTicketCrew). */
 const TICKET_CREW_SELECT = `
   SELECT crews.id, crews.number, crews.name, crews.discord_role_id AS roleId,
     (SELECT group_concat(championship, '|') FROM crew_championships WHERE crew_id = crews.id) AS championshipsText
@@ -44,20 +32,20 @@ interface TicketCrewRow {
 const toTicketCrew = (row: TicketCrewRow): TicketCrewOption | null =>
   row.championshipsText ? { id: row.id, number: row.number, name: row.name, championships: row.championshipsText.split('|') } : null;
 
-/** Equipaggi in campionato il cui ruolo Discord collegato è tra quelli indicati, con il ruolo. */
+/**
+ * Equipaggi il cui ruolo Discord collegato è tra quelli indicati, con il ruolo. crew è null se l'equipaggio
+ * non partecipa a nessun campionato: il ruolo è collegato, ma l'equipaggio non può mandare ticket né proteste.
+ */
 export async function findTicketCrewsByRoleIds(
   database: SqlDatabase,
   roleIds: readonly string[],
-): Promise<(TicketCrewOption & { readonly roleId: string })[]> {
+): Promise<{ readonly crew: TicketCrewOption | null; readonly roleId: string }[]> {
   if (roleIds.length === 0) return [];
   const { results } = await database
     .prepare(`${TICKET_CREW_SELECT} WHERE crews.discord_role_id IN (SELECT value FROM json_each(?)) ORDER BY crews.number`)
     .bind(JSON.stringify(roleIds))
     .all<TicketCrewRow>();
-  return results.flatMap((row) => {
-    const crew = toTicketCrew(row);
-    return crew && row.roleId ? [{ ...crew, roleId: row.roleId }] : [];
-  });
+  return results.flatMap((row) => (row.roleId ? [{ crew: toTicketCrew(row), roleId: row.roleId }] : []));
 }
 
 export async function countOpenTicketsBy(database: SqlDatabase, discordUserId: string): Promise<number> {

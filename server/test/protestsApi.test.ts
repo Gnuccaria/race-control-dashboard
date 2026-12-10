@@ -57,6 +57,7 @@ describe('proteste', () => {
   const discordFetch = asOurApplication((async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = String(input);
     const authorization = new Headers(init?.headers).get('Authorization');
+    // Nomi dei ruoli del server: il riconoscimento dell'equipaggio non deve usarli.
     if (url.endsWith('/guilds/guild-1/roles')) return new Response(JSON.stringify(GUILD_ROLES), { status: 200 });
     const user = authorization ? SITE_USERS[authorization] : undefined;
     if (user) return new Response(JSON.stringify({ nick: null, roles: user.roles, user: { ...user, avatar: null } }), { status: 200 });
@@ -102,7 +103,7 @@ describe('proteste', () => {
     env = { ...createTestEnv(), DISCORD_BOT_TOKEN: 'bot-token', PROTEST_VIDEOS: videos.bucket };
     handleRequest = createApp((accessToken) => Promise.resolve(MEMBERSHIPS[accessToken] ?? { status: 'invalid-token' }), discordFetch);
     const crews = [
-      { name: 'Vez Team Lime', number: 16, ...crewDetails(1) },
+      { name: 'Vez Team Lime', number: 16, ...crewDetails(1), discordRoleId: VEZ_ROLE },
       { name: 'Firestarter Project', number: 44, ...crewDetails(1) },
       { name: 'GT Extreme Drivers', number: 26, ...crewDetails(1) },
       { name: 'Team Kyoto', number: 8, ...crewDetails(1, 'All Japan GT Championship', '#283593') },
@@ -193,6 +194,13 @@ describe('proteste', () => {
     expect(await submit(protest({ raceId: 3, otherCrewIds: [4] }))).toMatchObject({ status: 201 });
     expect(await siteRequest('GET', '/public/protests/form', 'site-no-crew')).toMatchObject({ status: 422, body: { error: { code: 'no-crew-role' } } });
     expect((await siteRequest('GET', '/public/protests/form', '')).status).toBe(401);
+  });
+
+  it('senza ruolo collegato il nome del ruolo «#N …» non basta: né modulo né protesta', async () => {
+    await env.CREWS_DB.prepare('UPDATE crews SET discord_role_id = NULL WHERE number = 16').run();
+    expect(await siteRequest('GET', '/public/protests/form', 'site-vez')).toMatchObject({ status: 422, body: { error: { code: 'no-crew-role' } } });
+    expect(await submit(protest())).toMatchObject({ status: 422, body: { error: { code: 'no-crew-role' } } });
+    expect(await env.CREWS_DB.prepare('SELECT COUNT(*) AS protests FROM protests').first()).toEqual({ protests: 0 });
   });
 
   it('le proteste si aprono all’inizio della gara e si chiudono 48 ore dopo la fine', async () => {

@@ -242,6 +242,7 @@ Prime funzionalità: le correzioni di sicurezza registrate negli advisory privat
 - [x] Capability HTTP ristretta e intestazioni di sicurezza del sito (advisory privato): spec `docs/specs/capability-e-csp.md`, piano `docs/plans/capability-e-csp.md`
 - [x] Rinnovo dell'accesso al sito (advisory privato e voce del backlog): spec `docs/specs/rinnovo-accesso-sito.md`, piano `docs/plans/rinnovo-accesso-sito.md`
 - [x] Lettura del corpo delle richieste entro il limite (advisory privato): spec `docs/specs/lettura-corpo.md`, piano `docs/plans/lettura-corpo.md`
+- [x] L'equipaggio si riconosce solo dall'ID del ruolo collegato (advisory privato): spec `docs/specs/ruolo-equipaggio.md`, piano `docs/plans/ruolo-equipaggio.md`
 - [ ] Da qui in poi un branch per funzionalità, creato da `main` aggiornato
 - [ ] Scegliere una funzionalità piccola dal backlog (es. una parte del briefing pre-gara)
 - [ ] Spec con intervista in `docs/specs/`, piano in `docs/plans/`, task con TDD, revisione con il subagent, commit per task, PR verso `main`

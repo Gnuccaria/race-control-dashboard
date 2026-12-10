@@ -27,8 +27,8 @@ export function readTicketAvailability(input: unknown): TicketAvailability | nul
 export const isLeaderPosition = (position: number): boolean => position === TICKET_POSITION_MIN;
 
 /**
- * Dati che manda chi apre il ticket. L'equipaggio non si sceglie: il server lo ricava dal ruolo Discord
- * dell'equipaggio (es. "#16 Vez Team Lime").
+ * Dati che manda chi apre il ticket. L'equipaggio non si sceglie: il server lo ricava dall'ID del ruolo Discord
+ * collegato nella scheda dell'equipaggio.
  */
 export interface DisconnectionTicketReport {
   /** Posizione al momento della disconnessione, 1–14. */
@@ -96,14 +96,8 @@ export function validateDisconnectionTicketDraft(rawValue: unknown): Disconnecti
 
 /* ---------- Equipaggio dal ruolo Discord ---------- */
 
-/** "#16 Vez Team Lime" → 16; i ruoli che non iniziano con "#numero" non sono ruoli di equipaggio. */
-export function crewNumberFromRoleName(roleName: string): number | null {
-  const match = /^#\s?(\d{1,3})(?:\s|$)/.exec(roleName.trim());
-  return match ? Number(match[1]) : null;
-}
-
-/** Perché non si trova l'equipaggio di chi apre il ticket. */
-export type TicketCrewProblem = 'no-crew-role' | 'multiple-crew-roles' | 'crew-not-found' | 'bot-unavailable';
+/** Perché non si trova l'equipaggio di chi apre il ticket (si riconosce solo dall'ID del ruolo collegato nella scheda). */
+export type TicketCrewProblem = 'no-crew-role' | 'multiple-crew-roles' | 'crew-not-found';
 
 /* ---------- Risultato del calcolatore ---------- */
 

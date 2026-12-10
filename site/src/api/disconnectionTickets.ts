@@ -25,7 +25,7 @@ export type TicketRequestResult<Value> =
   | { readonly isSuccess: true; readonly value: Value }
   | { readonly isSuccess: false; readonly problem: TicketRequestProblem; readonly issues?: DisconnectionTicketIssues };
 
-const CREW_PROBLEMS: readonly string[] = ['no-crew-role', 'multiple-crew-roles', 'crew-not-found', 'bot-unavailable'];
+const CREW_PROBLEMS: readonly string[] = ['no-crew-role', 'multiple-crew-roles', 'crew-not-found'];
 
 type ErrorBody = { error?: { code?: string; details?: DisconnectionTicketIssues } } | null;
 

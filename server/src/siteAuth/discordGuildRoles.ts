@@ -6,7 +6,7 @@ import type { DiscordFetch } from './siteDiscordAuth';
  * Nomi dei ruoli del server Discord della lega, letti dal bot "Michael Masi" (token DISCORD_BOT_TOKEN, segreto
  * su Cloudflare). Con l'accesso dell'utente Discord dà solo gli ID dei suoi ruoli; i nomi (es. "#16 Vez Team
  * Lime") li può leggere solo un bot presente nel server. Nessun permesso speciale: basta che il bot sia nel server.
- * I nomi restano in memoria 5 minuti per non chiederli a ogni ticket.
+ * I nomi restano in memoria 5 minuti. Il riconoscimento dell'equipaggio di chi scrive dal sito non li usa.
  */
 
 const DISCORD_API_URL = 'https://discord.com/api/v10';
