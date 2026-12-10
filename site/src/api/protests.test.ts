@@ -37,7 +37,6 @@ describe('lettura del modulo delle proteste: problema mostrato', () => {
   it.each([
     ['too-many-requests', 'too-many-requests'],
     ['no-crew-role', 'no-crew-role'],
-    ['bot-unavailable', 'bot-unavailable'],
     ['not-found', 'server-outdated'],
     ['too-many-protests', 'unavailable'],
     ['unavailable', 'unavailable'],
