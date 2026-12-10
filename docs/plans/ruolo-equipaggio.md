@@ -28,7 +28,7 @@ Nessuna migrazione: il vincolo unico su `crews.discord_role_id` c'è già dalla 
   - Verifica: `npx vitest run src/features/crews` prima rosso poi verde; `npm run check` verde; prova manuale della spec (parte app) in `desktop:dev:local`.
   - Dipende da: niente.
 
-- [ ] **2 · Sito: messaggi che rimandano all'Organizzazione; unicità dell'ID documentata dai test**
+- [x] **2 · Sito: messaggi che rimandano all'Organizzazione; unicità dell'ID documentata dai test**
   - Obiettivo: criteri 7-12 della spec (solo testi e test; `bot-unavailable` resta fino al task 3).
   - File:
     - `src/i18n/messages/{it,en,fr,de}.ts`: una costante per lingua per ciascuno dei tre testi (`no-crew-role`, `multiple-crew-roles`, `crew-not-found`), usata in `site.tickets.crewProblems`, `site.tickets.errors` e `site.protests.errors` al posto dei testi ripetuti di oggi; francese con ` ` prima dei due punti.

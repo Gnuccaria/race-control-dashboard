@@ -291,6 +291,16 @@ describe('PUT /crews/:id', () => {
     expect(await unlinked.json()).toMatchObject({ crew: { discordRoleId: null } });
   });
 
+  it('rifiuta lo stesso ruolo Discord su un secondo equipaggio anche scritto come menzione', async () => {
+    const role = '1571641908688588963';
+    expect((await handleRequest(putCrew(1, { name: 'Alfa', number: 7, ...crewDetails(1), discordRoleId: role }, 'token-director'), env)).status).toBe(200);
+
+    const mention = await handleRequest(putCrew(2, { name: 'Beta', number: 8, ...crewDetails(2), discordRoleId: `<@&${role}>` }, 'token-director'), env);
+    expect(mention.status).toBe(409);
+    expect(await readError(mention)).toBe('duplicate-crew-role');
+    expect(await env.CREWS_DB.prepare('SELECT discord_role_id AS roleId FROM crews WHERE id = 2').first()).toEqual({ roleId: null });
+  });
+
   it('ricontrolla i dati, risponde 404 se l’equipaggio non esiste e richiede il ruolo', async () => {
     expect((await handleRequest(putCrew(1, { name: 'Alfa!', number: 7, ...crewDetails(1) }, 'token-director'), env)).status).toBe(422);
     expect((await handleRequest(putCrew(99, { name: 'Gamma', number: 9, ...crewDetails(1) }, 'token-director'), env)).status).toBe(404);
