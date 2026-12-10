@@ -57,7 +57,7 @@ App e sito leggono e scrivono gli stessi dati attraverso il server: quello che s
 
   Sul sito basta far parte del server Discord. L'app nasconde le sezioni degli altri ruoli, ma è il server che decide.
 - **Sessione nell'app**: il token di rinnovo sta nel portachiavi del sistema (Gestione credenziali su Windows, Portachiavi su macOS, Secret Service su Linux), solo con «Ricorda l'accesso»; a ogni avvio il ruolo si ricontrolla.
-- **Equipaggio di chi scrive dal sito**: dal ruolo Discord collegato nella scheda dell'equipaggio; se manca, dal nome del ruolo «#N …».
+- **Equipaggio di chi scrive dal sito**: solo dall'ID del ruolo Discord collegato nella scheda dell'equipaggio (unico per equipaggio); senza ruolo collegato non può mandare ticket né proteste.
 
 ## 7. Regole comuni e ora italiana
 - Ogni regola (convalide, calcoli) sta in `shared/` e il server la ricontrolla sempre: l'app può essere manomessa. Esempio: la penalità dei cambi pilota la calcola sempre il server (coefficiente 2,5, margine 2 s).

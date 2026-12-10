@@ -47,7 +47,7 @@ Il workflow da seguire (spec, piano, task piccoli, verifica, PR) è descritto in
 - Ogni regola (convalida, calcolo) sta in `shared/` e il server la ricontrolla sempre: l'app può essere manomessa, il server no.
 - La penalità dei cambi pilota la calcola sempre il server (coefficiente 2,5, margine 2 s); quella mandata dall'app non conta.
 - Date e orari di gare, qualifiche e proteste sono in ora italiana (`shared/raceSchedule.ts`). La sessione di una protesta (qualifiche o gara) si deduce dall'orario di invio.
-- L'equipaggio di chi scrive dal sito si riconosce dal ruolo Discord collegato nella scheda dell'equipaggio; se manca, dal nome del ruolo «#N …».
+- L'equipaggio di chi scrive dal sito si riconosce solo dall'ID del ruolo Discord collegato nella scheda dell'equipaggio (unico per equipaggio); senza ruolo collegato non può mandare ticket né proteste.
 - Schema del database: sempre una migrazione nuova, con la skill `/migrazione`. Le migrazioni esistenti non si modificano mai (quelle già su `main` le blocca un hook).
 - Endpoint nuovo o modificato: segui la skill `/nuovo-endpoint` (accesso, `run_worker_first`, limite del corpo, errori in 4 lingue, catalogo delle rotte, test).
 - Il README è il manuale per gli utenti: va aggiornato a ogni funzionalità visibile.

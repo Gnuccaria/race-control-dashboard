@@ -43,8 +43,8 @@ import {
 /** Descrizione fino a 1000 caratteri (anche accentati o emoji) più gli altri campi. */
 const MAX_PROTEST_BODY_BYTES = 16_384;
 
-const crewProblemResponse = (problem: TicketCrewProblem) =>
-  problem === 'bot-unavailable' ? errorResponse(503, 'bot-unavailable') : errorResponse(422, problem);
+/** Equipaggio non riconosciuto dal ruolo collegato: 422 con il motivo. */
+const crewProblemResponse = (problem: TicketCrewProblem) => errorResponse(422, problem);
 
 const viewerOf = (member: SiteMember): ProtestViewer => ({ discordUserId: member.profile.id, roleIds: member.roleIds });
 
@@ -94,7 +94,7 @@ export function createProtestHandlers(checkMembership: MembershipChecker = check
     async getForm(request: Request, env: Env): Promise<Response> {
       const member = await authorizeSiteMember(discordFetch, env, request);
       if (member instanceof Response) return member;
-      const lookup = await findTicketCrewFromRoles(discordFetch, env, env.CREWS_DB, member.roleIds);
+      const lookup = await findTicketCrewFromRoles(env.CREWS_DB, member.roleIds);
       if (!('crew' in lookup)) return crewProblemResponse(lookup.problem);
       // Gare di tutti i campionati dell'equipaggio; il sito mostra gli altri equipaggi del campionato della gara scelta.
       const { championships } = lookup.crew;
@@ -108,7 +108,7 @@ export function createProtestHandlers(checkMembership: MembershipChecker = check
       if (member instanceof Response) return member;
       const validation = validateProtestDraft(await readJsonBody(request, MAX_PROTEST_BODY_BYTES));
       if (!validation.isValid) return errorResponse(422, 'invalid-protest', validation.issues);
-      const lookup = await findTicketCrewFromRoles(discordFetch, env, env.CREWS_DB, member.roleIds);
+      const lookup = await findTicketCrewFromRoles(env.CREWS_DB, member.roleIds);
       if (!('crew' in lookup)) return crewProblemResponse(lookup.problem);
       const { profile } = member;
       if ((await countRecentProtestsBy(env.CREWS_DB, profile.id)) >= MAX_PROTESTS_PER_DAY) return errorResponse(429, 'too-many-protests');
