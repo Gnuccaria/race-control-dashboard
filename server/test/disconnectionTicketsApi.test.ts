@@ -28,6 +28,7 @@ const SITE_USERS: Record<string, { id: string; username: string; global_name: st
   'Bearer site-no-crew': { id: '333', username: 'ale', global_name: 'Ale', roles: ['role-pilot'] },
   'Bearer site-two-crews': { id: '444', username: 'max', global_name: 'Max', roles: [VEZ_ROLE, FIRESTARTER_ROLE] },
   'Bearer site-no-championship': { id: '555', username: 'eva', global_name: 'Eva', roles: [OUT_OF_CHAMPIONSHIP_ROLE] },
+  'Bearer site-vez-and-out': { id: '666', username: 'gio', global_name: 'Gio', roles: [VEZ_ROLE, OUT_OF_CHAMPIONSHIP_ROLE] },
 };
 
 describe('ticket di disconnessione', () => {
@@ -182,9 +183,18 @@ describe('ticket di disconnessione', () => {
     expect(await env.CREWS_DB.prepare('SELECT COUNT(*) AS tickets FROM disconnection_tickets').first()).toEqual({ tickets: 0 });
   });
 
+  it('un equipaggio collegato senza campionati non conta: vale quello in campionato, nel modulo e nell’invio', async () => {
+    await env.CREWS_DB.prepare('UPDATE crews SET discord_role_id = ? WHERE number = 99').bind(OUT_OF_CHAMPIONSHIP_ROLE).run();
+    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez-and-out')).toMatchObject({ status: 200, body: { crew: { number: 16 } } });
+    expect(await submit(report(), 'site-vez-and-out')).toMatchObject({ status: 201 });
+    expect(await env.CREWS_DB.prepare('SELECT crew_number AS crewNumber FROM disconnection_tickets').first()).toEqual({ crewNumber: 16 });
+  });
+
   it('il bot dei ruoli non serve: con il bot spento o senza token l’equipaggio collegato si riconosce', async () => {
     isBotWorking = false;
     expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez')).toMatchObject({ status: 200, body: { crew: { number: 16 } } });
+    // Anche senza ruolo collegato la risposta non dipende dal bot.
+    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-no-crew')).toMatchObject({ status: 422, body: { error: { code: 'no-crew-role' } } });
     clearSiteMembersForTests();
     isBotWorking = true;
     env = { ...env, DISCORD_BOT_TOKEN: undefined };

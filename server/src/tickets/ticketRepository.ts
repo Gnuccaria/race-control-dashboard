@@ -14,7 +14,7 @@ const TICKET_COLUMNS = `
   disconnected_on_lap AS disconnectedOnLap, submitted_by_name AS submittedByName,
   submitted_by_username AS submittedByUsername, created_at AS createdAt`;
 
-/** Equipaggi che partecipano ad almeno un campionato, con i campionati separati da "|". */
+/** Equipaggi con i campionati separati da "|" (null se non ne hanno: vedi toTicketCrew). */
 const TICKET_CREW_SELECT = `
   SELECT crews.id, crews.number, crews.name, crews.discord_role_id AS roleId,
     (SELECT group_concat(championship, '|') FROM crew_championships WHERE crew_id = crews.id) AS championshipsText
