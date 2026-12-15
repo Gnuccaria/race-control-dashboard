@@ -1,10 +1,12 @@
 import { findChampionship } from '../../../shared/championshipRules';
-import { type CrewDraft, sortCrewChampionships, validateCrewDraft } from '../../../shared/crewRules';
+import { type CrewDraft, type DiscordRoleOption, sortCrewChampionships, validateCrewDraft } from '../../../shared/crewRules';
 import { checkMembershipWithDiscord, type MembershipChecker, withAccess } from '../auth/authorizeRequest';
 import { isCarAvailableIn } from '../cars/carRepository';
 import { listChampionships } from '../championships/championshipRepository';
 import { isUniqueConstraintError, type SqlDatabase } from '../database/sqlDatabase';
 import type { Env } from '../env';
+import { fetchGuildRoles } from '../siteAuth/discordGuildRoles';
+import type { DiscordFetch } from '../siteAuth/siteDiscordAuth';
 import { errorResponse, jsonResponse } from '../http/jsonResponse';
 import { readIdList } from '../http/readIdList';
 import { readJsonBody } from '../http/readJsonBody';
@@ -16,6 +18,7 @@ import {
   findCrewConflict,
   insertCrew,
   listCrews,
+  listCrewsWithDiscordRole,
   updateCrew,
 } from './crewRepository';
 
@@ -51,9 +54,9 @@ async function readCrewDraft(request: Request, database: SqlDatabase): Promise<C
 /**
  * Gestori delle richieste sugli equipaggi. Ognuno verifica prima utente e ruolo;
  * creazione e modifica poi ricontrollano i dati e l'unicità di numero e nome.
- * La verifica Discord è iniettabile per i test.
+ * La verifica Discord e le chiamate al bot sono iniettabili per i test.
  */
-export function createCrewHandlers(checkMembership: MembershipChecker = checkMembershipWithDiscord) {
+export function createCrewHandlers(checkMembership: MembershipChecker = checkMembershipWithDiscord, discordFetch: DiscordFetch = fetch) {
   return {
     /** GET /crews — tutti gli equipaggi, per numero crescente. */
     listCrews: withAccess(checkMembership, 'any', async (_authorization, _request: Request, env: Env): Promise<Response> => {
@@ -101,6 +104,21 @@ export function createCrewHandlers(checkMembership: MembershipChecker = checkMem
         if (!isUniqueConstraintError(updateError)) throw updateError;
         return conflictResponse((await findCrewConflict(env.CREWS_DB, reading.crew, crewId)) ?? 'number');
       }
+    }),
+
+    /**
+     * GET /crews/discord-roles — ruoli del server Discord da collegare a un equipaggio, ognuno con l'equipaggio
+     * a cui è già collegato. Solo un aiuto alla scelta: l'unicità la ricontrollano creazione e modifica.
+     */
+    listDiscordRoles: withAccess(checkMembership, 'organization', async (_authorization, _request: Request, env: Env): Promise<Response> => {
+      const guildRoles = await fetchGuildRoles(discordFetch, env);
+      if (!guildRoles) return errorResponse(503, 'bot-unavailable');
+      const crewsByRoleId = new Map((await listCrewsWithDiscordRole(env.CREWS_DB)).map((crew) => [crew.discord_role_id, crew] as const));
+      const roles: DiscordRoleOption[] = guildRoles.map((role) => {
+        const crew = crewsByRoleId.get(role.id);
+        return { ...role, linkedCrew: crew ? { id: crew.id, number: crew.number, name: crew.name } : null };
+      });
+      return jsonResponse(200, { roles });
     }),
 
     /** DELETE /crews con { "ids": [...] } — elimina gli equipaggi selezionati, tutti insieme. */

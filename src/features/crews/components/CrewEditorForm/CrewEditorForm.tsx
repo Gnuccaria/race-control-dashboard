@@ -31,7 +31,7 @@ export function CrewEditorForm({ savedCrew, isEditing, isSaving, onEdit, onCance
         if (validation.isValid) onSave(validation.crew);
       }}
     >
-      <CrewFields draft={crewDraft} isReadOnly={!isEditing} />
+      <CrewFields draft={crewDraft} isReadOnly={!isEditing} crewId={savedCrew.id} />
       <EditingActions
         isEditing={isEditing}
         isSaving={isSaving}

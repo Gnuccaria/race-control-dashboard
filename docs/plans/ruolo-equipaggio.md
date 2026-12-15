@@ -64,7 +64,7 @@ Nessuna migrazione: il vincolo unico su `crews.discord_role_id` c'è già dalla 
   - Verifica: `cd server && npx vitest run test/disconnectionTicketsApi.test.ts test/protestsApi.test.ts test/crewsApi.test.ts` prima rosso poi verde; `rg -n "crewNumberFromRoleName|findTicketCrewByNumber"` senza risultati nel codice; `rg -n "fetchGuildRoleNames"` senza usi in `server/src/tickets/` e `server/src/protests/`; `bot-unavailable` assente da `site/src/` e dalle voci del sito nei testi; `npm run check` verde; `npm run site:build` verde; prova manuale della spec (parte sito) in `server:dev` + `site:dev:local`.
   - Dipende da: task 2; conferma di Niko sul database online per l'unione della PR.
 
-- [ ] **4 · App: scelta del ruolo da un elenco**
+- [x] **4 · App: scelta del ruolo da un elenco**
   - Obiettivo: criteri 21-27 della spec.
   - File:
     - `server/src/siteAuth/discordGuildRoles.ts`: oltre ai nomi, una funzione che restituisce `{ id, name }[]` senza `@everyone` (ID uguale a quello del server) e senza ruoli `managed`, con la stessa cache;
