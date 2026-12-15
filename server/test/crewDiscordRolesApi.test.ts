@@ -6,11 +6,12 @@ import { createTestEnv, crewDetails, getPath, MEMBERSHIPS, sendJson } from './su
 
 /** Ruoli del server Discord di prova come li restituisce Discord: @everyone ha l'ID del server. */
 const GUILD_ROLES = [
+  { id: '1571641908688588902', name: 'direttore gara', managed: false },
+  { id: '1571641908688588944', name: '#44 Firestarter Project', managed: false },
   { id: 'guild-1', name: '@everyone', managed: false },
   { id: '1571641908688588963', name: '#16 Vez Team Lime', managed: false },
-  { id: '1571641908688588944', name: '#44 Firestarter Project', managed: false },
   { id: '1571641908688588901', name: 'Michael Masi', managed: true },
-  { id: '1571641908688588902', name: 'direttore gara', managed: false },
+  { id: '1571641908688588905', name: '#5 Apex Racing', managed: false },
 ];
 
 describe('GET /crews/discord-roles', () => {
@@ -42,7 +43,9 @@ describe('GET /crews/discord-roles', () => {
     const response = await readRoles('token-organization');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
+      // Ordine per nome, con i numeri confrontati come numeri: #5 prima di #16.
       roles: [
+        { id: '1571641908688588905', name: '#5 Apex Racing', linkedCrew: null },
         { id: '1571641908688588963', name: '#16 Vez Team Lime', linkedCrew: null },
         { id: '1571641908688588944', name: '#44 Firestarter Project', linkedCrew: null },
         { id: '1571641908688588902', name: 'direttore gara', linkedCrew: null },

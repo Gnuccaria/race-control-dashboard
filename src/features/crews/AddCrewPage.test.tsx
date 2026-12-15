@@ -1,10 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { findMenuWithOption } from '@/test/chooseLoadedOption';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { testCarId } from '@/test/testCars';
 import { AddCrewPage } from './AddCrewPage';
 import { createCrew } from './services/crewApi';
+import { fetchDiscordRoles } from './services/discordRoleApi';
 
 vi.mock('./services/crewApi');
 
@@ -150,6 +152,23 @@ describe('Crea equipaggio', () => {
     });
     expect(screen.getByRole('textbox', { name: 'Nome equipaggio' })).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Crea equipaggio' })).toBeDisabled();
+  });
+
+  it('il ruolo Discord si sceglie dal server: in creazione ogni ruolo già collegato è segnato', async () => {
+    vi.mocked(fetchDiscordRoles).mockResolvedValueOnce({
+      isSuccess: true,
+      value: [
+        { id: '1571641908688588963', name: '#16 Vez Team Lime', linkedCrew: null },
+        { id: '1571641908688588990', name: '#690 Sim Racing', linkedCrew: { id: 1, number: 690, name: 'Sim Racing Café' } },
+      ],
+    });
+    const user = userEvent.setup();
+    await renderAddCrewPage();
+
+    const rolesMenu = await findMenuWithOption('Scegli dal server Discord', '#16 Vez Team Lime (1571641908688588963)');
+    expect(within(rolesMenu).getByRole('option', { name: '#690 Sim Racing (1571641908688588990) · già collegato a #690 Sim Racing Café' })).toBeInTheDocument();
+    await user.selectOptions(rolesMenu, '#16 Vez Team Lime (1571641908688588963)');
+    expect(screen.getByRole('textbox', { name: 'Ruolo Discord' })).toHaveValue('1571641908688588963');
   });
 
   it("mostra l'errore del server e conserva i dati inseriti", async () => {

@@ -13,7 +13,7 @@ interface DiscordRolePickerProps {
 }
 
 /**
- * Menu dei ruoli del server Discord, per non dover copiare l'ID a mano: la scelta riempie la casella
+ * Menu dei ruoli del server Discord (nome e ID tra parentesi: un menu nativo non ha stili diversi dentro l'opzione), per non dover copiare l'ID a mano: la scelta riempie la casella
  * «Ruolo Discord», che resta modificabile. Se i ruoli non si leggono, lo dice e resta solo la casella.
  * Un ruolo già collegato a un altro equipaggio si può scegliere, ma il server rifiuterà il salvataggio.
  */
@@ -22,7 +22,8 @@ export function DiscordRolePicker({ crewId, selectedRoleId, onRoleChange }: Disc
   const crewTexts = messages.crews;
   const { queryState } = useServerQuery('crew-discord-roles', fetchDiscordRoles);
 
-  if (queryState.status === 'failed') return <p role="status">{crewTexts.discordRolesUnavailable}</p>;
+  // Bot che non risponde: «incolla l'ID a mano»; per gli altri errori (es. accesso scaduto) il loro testo.
+  if (queryState.status === 'failed') return <p role="status">{messages.serverErrors[queryState.errorKind]}</p>;
 
   const roles: readonly DiscordRoleOption[] = queryState.status === 'loaded' ? queryState.value : [];
   const options = roles.map((role) => {

@@ -49,7 +49,11 @@ export async function fetchGuildRoles(discordFetch: DiscordFetch, env: Env): Pro
     console.error(`Ruoli del server non leggibili dal bot (${response.status}): il bot è nel server e il token è giusto?`);
     return null;
   }
-  const discordRoles = (await response.json()) as DiscordRole[];
+  const discordRoles = (await response.json().catch(() => null)) as DiscordRole[] | null;
+  if (!Array.isArray(discordRoles)) {
+    console.error('Ruoli del server: risposta di Discord non valida');
+    return null;
+  }
   const roles = discordRoles
     .filter((role) => role.id !== env.DISCORD_GUILD_ID && !role.managed)
     .map((role) => ({ id: role.id, name: role.name }))
