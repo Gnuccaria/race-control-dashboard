@@ -3,22 +3,36 @@ import { fetchWithDiscordRetry } from '../discord/discordRateLimit';
 import type { DiscordFetch } from './siteDiscordAuth';
 
 /**
- * Nomi dei ruoli del server Discord della lega, letti dal bot "Michael Masi" (token DISCORD_BOT_TOKEN, segreto
- * su Cloudflare). Con l'accesso dell'utente Discord dà solo gli ID dei suoi ruoli; i nomi (es. "#16 Vez Team
- * Lime") li può leggere solo un bot presente nel server. Nessun permesso speciale: basta che il bot sia nel server.
- * I nomi restano in memoria 5 minuti. Il riconoscimento dell'equipaggio di chi scrive dal sito non li usa.
+ * Ruoli del server Discord della lega, letti dal bot "Michael Masi" (token DISCORD_BOT_TOKEN, segreto su
+ * Cloudflare): con l'accesso dell'utente Discord si hanno solo gli ID dei suoi ruoli, i nomi li legge solo un
+ * bot presente nel server. Nessun permesso speciale: basta che il bot sia nel server.
+ * Servono all'Organizzazione per scegliere il ruolo da collegare a un equipaggio; restano in memoria 5 minuti.
+ * Il riconoscimento dell'equipaggio di chi scrive dal sito non li usa: conta solo l'ID collegato.
  */
 
 const DISCORD_API_URL = 'https://discord.com/api/v10';
-const ROLE_NAMES_TTL_MS = 5 * 60 * 1000;
+const GUILD_ROLES_TTL_MS = 5 * 60 * 1000;
 
-export type GuildRoleNames = ReadonlyMap<string, string>;
+export interface GuildRole {
+  readonly id: string;
+  readonly name: string;
+}
 
-let cachedRoleNames: { readonly guildId: string; readonly names: GuildRoleNames; readonly expiresAt: number } | null = null;
+interface DiscordRole extends GuildRole {
+  readonly managed?: boolean;
+}
 
-/** ID ruolo → nome; null se il bot non è configurato, non è nel server o Discord non risponde. */
-export async function fetchGuildRoleNames(discordFetch: DiscordFetch, env: Env): Promise<GuildRoleNames | null> {
-  if (cachedRoleNames && cachedRoleNames.guildId === env.DISCORD_GUILD_ID && cachedRoleNames.expiresAt > Date.now()) return cachedRoleNames.names;
+const roleNameCollator = new Intl.Collator('it', { numeric: true, sensitivity: 'base' });
+
+let cachedRoles: { readonly guildId: string; readonly roles: readonly GuildRole[]; readonly expiresAt: number } | null = null;
+
+/**
+ * Ruoli assegnabili a un equipaggio, ordinati per nome: senza @everyone (ha l'ID del server) né i ruoli
+ * gestiti da Discord (bot, integrazioni), che non si danno a mano.
+ * null se il bot non è configurato, non è nel server o Discord non risponde.
+ */
+export async function fetchGuildRoles(discordFetch: DiscordFetch, env: Env): Promise<readonly GuildRole[] | null> {
+  if (cachedRoles && cachedRoles.guildId === env.DISCORD_GUILD_ID && cachedRoles.expiresAt > Date.now()) return cachedRoles.roles;
   if (!env.DISCORD_BOT_TOKEN) {
     console.error('DISCORD_BOT_TOKEN mancante: impossibile leggere i ruoli del server Discord');
     return null;
@@ -35,13 +49,20 @@ export async function fetchGuildRoleNames(discordFetch: DiscordFetch, env: Env):
     console.error(`Ruoli del server non leggibili dal bot (${response.status}): il bot è nel server e il token è giusto?`);
     return null;
   }
-  const roles = (await response.json()) as { id: string; name: string }[];
-  const names = new Map(roles.map((role) => [role.id, role.name] as const));
-  cachedRoleNames = { guildId: env.DISCORD_GUILD_ID, names, expiresAt: Date.now() + ROLE_NAMES_TTL_MS };
-  return names;
+  const discordRoles = (await response.json().catch(() => null)) as DiscordRole[] | null;
+  if (!Array.isArray(discordRoles)) {
+    console.error('Ruoli del server: risposta di Discord non valida');
+    return null;
+  }
+  const roles = discordRoles
+    .filter((role) => role.id !== env.DISCORD_GUILD_ID && !role.managed)
+    .map((role) => ({ id: role.id, name: role.name }))
+    .sort((first, second) => roleNameCollator.compare(first.name, second.name));
+  cachedRoles = { guildId: env.DISCORD_GUILD_ID, roles, expiresAt: Date.now() + GUILD_ROLES_TTL_MS };
+  return roles;
 }
 
 /** Solo per i test. */
 export function clearGuildRoleNamesForTests() {
-  cachedRoleNames = null;
+  cachedRoles = null;
 }

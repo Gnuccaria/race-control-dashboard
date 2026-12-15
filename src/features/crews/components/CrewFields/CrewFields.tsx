@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { CREW_FORM_FIELDS } from '../../crewFormFields';
 import type { CrewDraftState } from '../../hooks/useCrewDraft';
 import { CrewChampionshipsField } from '../CrewChampionshipsField/CrewChampionshipsField';
+import { DiscordRolePicker } from '../DiscordRolePicker/DiscordRolePicker';
 import styles from './CrewFields.module.css';
 
 
@@ -19,10 +20,12 @@ interface CrewFieldsProps {
   readonly draft: CrewDraftState;
   /** Sola lettura: i dati si vedono negli stessi campi, ma non si possono cambiare. */
   readonly isReadOnly?: boolean;
+  /** Equipaggio in modifica (assente in creazione), per il menu dei ruoli Discord. */
+  readonly crewId?: number;
 }
 
 /** Nome, numero, campionati (ognuno con la sua auto), colore e Discord: usati sia in "Aggiungi equipaggio" sia nel dettaglio. */
-export function CrewFields({ draft, isReadOnly = false }: CrewFieldsProps) {
+export function CrewFields({ draft, isReadOnly = false, crewId }: CrewFieldsProps) {
   const { messages } = useI18n();
   const crewTexts = messages.crews;
   const { values } = draft;
@@ -129,6 +132,8 @@ export function CrewFields({ draft, isReadOnly = false }: CrewFieldsProps) {
           />
         )}
       </FormField>
+
+      {!isReadOnly && <DiscordRolePicker crewId={crewId} selectedRoleId={values.discordRoleId} onRoleChange={draft.changeDiscordRole} />}
     </div>
   );
 }

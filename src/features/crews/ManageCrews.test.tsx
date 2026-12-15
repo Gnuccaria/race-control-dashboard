@@ -6,6 +6,7 @@ import { chooseLoadedOption, findMenuWithOption } from '@/test/chooseLoadedOptio
 import { renderApp } from '@/test/renderWithRouter';
 import { testCarId } from '@/test/testCars';
 import { deleteCrews, fetchCrew, fetchCrews, updateCrew } from './services/crewApi';
+import { fetchDiscordRoles } from './services/discordRoleApi';
 
 vi.mock('@/features/auth/services/desktopBridge');
 vi.mock('@/features/auth/services/discordApi');
@@ -236,6 +237,44 @@ describe('Gestisci equipaggio: dettaglio', () => {
     await user.type(within(pickerDialog).getByRole('textbox', { name: 'Esadecimale' }), '#0055A4');
     await user.click(within(pickerDialog).getByRole('button', { name: 'Conferma' }));
     expect(screen.getByRole('button', { name: 'Salva' })).toBeEnabled();
+  });
+
+  it('in modifica il ruolo Discord si sceglie dall’elenco del server; quelli di altri equipaggi sono segnati', async () => {
+    vi.mocked(fetchDiscordRoles).mockResolvedValueOnce({
+      isSuccess: true,
+      value: [
+        { id: '1571641908688588963', name: '#16 Vez Team Lime', linkedCrew: null },
+        { id: '1571641908688588944', name: '#20 GT Tribe', linkedCrew: { id: 2, number: 20, name: 'GT Tribe Team Yellow' } },
+        // Il ruolo dell'equipaggio stesso non è «già collegato».
+        { id: '1571641908688588990', name: '#690 Sim Racing', linkedCrew: { id: 1, number: 690, name: 'Sim Racing Café' } },
+      ],
+    });
+    const user = userEvent.setup();
+    renderApp(`${LIST_PATH}/1`);
+
+    await screen.findByRole('button', { name: 'Modifica' });
+    // In sola lettura il menu non c'è.
+    expect(screen.queryByRole('combobox', { name: 'Scegli dal server Discord' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Modifica' }));
+
+    const rolesMenu = await findMenuWithOption('Scegli dal server Discord', '#16 Vez Team Lime (1571641908688588963)');
+    expect(within(rolesMenu).getByRole('option', { name: '#20 GT Tribe (1571641908688588944) · già collegato a #20 GT Tribe Team Yellow' })).toBeInTheDocument();
+    expect(within(rolesMenu).getByRole('option', { name: '#690 Sim Racing (1571641908688588990)' })).toBeInTheDocument();
+
+    await user.selectOptions(rolesMenu, '#16 Vez Team Lime (1571641908688588963)');
+    expect(screen.getByRole('textbox', { name: 'Ruolo Discord' })).toHaveValue('1571641908688588963');
+  });
+
+  it('se i ruoli del server non si leggono lo dice, e l’ID si incolla a mano', async () => {
+    vi.mocked(fetchDiscordRoles).mockResolvedValueOnce({ isSuccess: false, errorKind: 'bot-unavailable' });
+    const user = userEvent.setup();
+    renderApp(`${LIST_PATH}/1`);
+
+    await user.click(await screen.findByRole('button', { name: 'Modifica' }));
+    expect(await screen.findByText('Non riesco a leggere i ruoli del server Discord: incolla l\'ID del ruolo a mano.')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Scegli dal server Discord' })).not.toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Ruolo Discord' }), '1571641908688588963');
+    expect(screen.getByRole('textbox', { name: 'Ruolo Discord' })).toHaveValue('1571641908688588963');
   });
 
   it('mostra l’errore del server e resta in modifica', async () => {

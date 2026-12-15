@@ -63,7 +63,7 @@ async function logErrorResponse(request: Request, response: Response): Promise<v
 /**
  * Instradamento delle richieste:
  *   GET /health
- *   GET · POST · DELETE /crews       GET · PUT /crews/:id
+ *   GET · POST · DELETE /crews       GET · PUT /crews/:id   GET /crews/discord-roles   (ruoli del server Discord da collegare, Organizzazione)
  *   GET · POST · DELETE /races       GET · PUT /races/:id
  *   GET · POST · DELETE /races/:id/penalties    GET · PUT /races/:id/penalties/:penaltyId
  *   GET /races/:id/reprimands[?before=:penaltyId]
@@ -85,7 +85,7 @@ async function logErrorResponse(request: Request, response: Response): Promise<v
  * La verifica Discord, le chiamate a Discord dell'accesso al sito e lo scaricamento dei siti di vetture e tracciati sono iniettabili per i test.
  */
 export function createApp(checkMembership?: MembershipChecker, discordFetch?: DiscordFetch, carSourceFetch?: SourceFetch) {
-  const crewHandlers = createCrewHandlers(checkMembership);
+  const crewHandlers = createCrewHandlers(checkMembership, discordFetch);
   const raceHandlers = createRaceHandlers(checkMembership);
   const trackHandlers = createTrackHandlers(checkMembership, carSourceFetch);
   const carHandlers = createCarHandlers(checkMembership, carSourceFetch);
@@ -111,6 +111,7 @@ export function createApp(checkMembership?: MembershipChecker, discordFetch?: Di
     '/protests': { method: 'GET', handler: protestHandlers.listProtests },
     '/cars/refresh': { method: 'POST', handler: carHandlers.refreshCars },
     '/tracks/refresh': { method: 'POST', handler: trackHandlers.refreshTracks },
+    '/crews/discord-roles': { method: 'GET', handler: crewHandlers.listDiscordRoles },
   };
 
   const resources: Record<string, ResourceRoutes> = {

@@ -57,6 +57,19 @@ vi.mock('@/features/tracks/trackApi', () => ({
   refreshTracks: vi.fn(),
 }));
 
+// Ruoli del server Discord per il menu del ruolo dell'equipaggio: nessuno collegato; i casi particolari nei singoli test.
+vi.mock('@/features/crews/services/discordRoleApi', () => ({
+  fetchDiscordRoles: vi.fn(() =>
+    Promise.resolve({
+      isSuccess: true,
+      value: [
+        { id: '1571641908688588963', name: '#16 Vez Team Lime', linkedCrew: null },
+        { id: '1571641908688588944', name: '#44 Firestarter Project', linkedCrew: null },
+      ],
+    }),
+  ),
+}));
+
 // I test verificano i testi italiani, indipendentemente dalla lingua di jsdom.
 beforeEach(() => {
   setLanguagePreference('it');

@@ -146,3 +146,11 @@ export async function countCrewsInRaceResults(database: SqlDatabase, crewIds: re
     .first<{ crewCount: number }>();
   return row?.crewCount ?? 0;
 }
+
+/** Equipaggi con un ruolo Discord collegato, per segnare nell'elenco dei ruoli quelli già usati. */
+export async function listCrewsWithDiscordRole(database: SqlDatabase) {
+  const { results } = await database
+    .prepare('SELECT id, number, name, discord_role_id FROM crews WHERE discord_role_id IS NOT NULL')
+    .all<{ readonly id: number; readonly number: number; readonly name: string; readonly discord_role_id: string }>();
+  return results;
+}

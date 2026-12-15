@@ -37,6 +37,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'DELETE', path: '/crews', access: 'organization' },
   { method: 'GET', path: '/crews/1', access: 'any' },
   { method: 'PUT', path: '/crews/1', access: 'organization' },
+  { method: 'GET', path: '/crews/discord-roles', access: 'organization' },
   // Gare
   { method: 'GET', path: '/races', access: 'any' },
   { method: 'POST', path: '/races', access: 'organization' },
