@@ -23,9 +23,8 @@ import {
   resolveTicket,
 } from './ticketRepository';
 
-/** Equipaggio non trovato: 503 se il bot non risponde, altrimenti 422 con il motivo. */
-const crewProblemResponse = (problem: TicketCrewProblem) =>
-  problem === 'bot-unavailable' ? errorResponse(503, 'bot-unavailable') : errorResponse(422, problem);
+/** Equipaggio non riconosciuto dal ruolo collegato: 422 con il motivo. */
+const crewProblemResponse = (problem: TicketCrewProblem) => errorResponse(422, problem);
 
 /**
  * Ticket di disconnessione.
@@ -61,7 +60,7 @@ export function createTicketHandlers(checkMembership: MembershipChecker = checkM
     async getMyCrew(request: Request, env: Env): Promise<Response> {
       const member = await authorizeSiteMember(discordFetch, env, request);
       if (member instanceof Response) return member;
-      const lookup = await findTicketCrewFromRoles(discordFetch, env, env.CREWS_DB, member.roleIds);
+      const lookup = await findTicketCrewFromRoles(env.CREWS_DB, member.roleIds);
       return 'crew' in lookup ? jsonResponse(200, { crew: lookup.crew }) : crewProblemResponse(lookup.problem);
     },
 
@@ -72,7 +71,7 @@ export function createTicketHandlers(checkMembership: MembershipChecker = checkM
       if (!(await readTicketAvailability(env.CREWS_DB)).isOpen) return errorResponse(409, 'tickets-closed');
       const validation = validateDisconnectionTicketDraft(await readJsonBody(request));
       if (!validation.isValid) return errorResponse(422, 'invalid-ticket', validation.issues);
-      const lookup = await findTicketCrewFromRoles(discordFetch, env, env.CREWS_DB, member.roleIds);
+      const lookup = await findTicketCrewFromRoles(env.CREWS_DB, member.roleIds);
       if (!('crew' in lookup)) return crewProblemResponse(lookup.problem);
       const { profile } = member;
       if ((await countOpenTicketsBy(env.CREWS_DB, profile.id)) >= MAX_OPEN_TICKETS_PER_USER) return errorResponse(429, 'too-many-tickets');

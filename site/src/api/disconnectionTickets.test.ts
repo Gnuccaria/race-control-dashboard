@@ -38,7 +38,6 @@ describe('lettura dell\'equipaggio: problema mostrato nel modulo', () => {
     ['no-crew-role', 'no-crew-role'],
     ['multiple-crew-roles', 'multiple-crew-roles'],
     ['crew-not-found', 'crew-not-found'],
-    ['bot-unavailable', 'bot-unavailable'],
     ['not-found', 'server-outdated'],
     ['unavailable', 'unavailable'],
     ['invalid', 'unavailable'],

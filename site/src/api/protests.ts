@@ -45,7 +45,7 @@ export interface ProtestSubmission {
   readonly otherCrewIds: readonly number[];
 }
 
-const CREW_PROBLEMS: readonly string[] = ['no-crew-role', 'multiple-crew-roles', 'crew-not-found', 'bot-unavailable'];
+const CREW_PROBLEMS: readonly string[] = ['no-crew-role', 'multiple-crew-roles', 'crew-not-found'];
 type ErrorBody = { error?: { code?: string; details?: ProtestDraftIssues } } | null;
 const DISCORD_RETRY_DELAY_MS = 2000;
 

@@ -41,7 +41,7 @@ Nessuna migrazione: il vincolo unico su `crews.discord_role_id` c'è già dalla 
   - Verifica: i test nuovi del sito prima rossi poi verdi (quelli del vincolo sono verdi da subito: documentano lo stato attuale, scriverlo nella PR); `npm run check` verde; `npm run site:build` verde.
   - Dipende da: niente.
 
-- [ ] **3 · Server: l'equipaggio si riconosce solo dall'ID del ruolo collegato**
+- [x] **3 · Server: l'equipaggio si riconosce solo dall'ID del ruolo collegato**
   - **Prima di iniziare**: chiedere a Niko l'esito dei passi 1-4 dell'«Ordine di pubblicazione» sul database online. Il branch si può preparare; se la conferma manca, scriverlo in cima alla descrizione della PR: «da unire solo dopo che gli equipaggi online hanno tutti il ruolo collegato».
   - Obiettivo: criteri 1-6, 13, 19-20 della spec.
   - File:

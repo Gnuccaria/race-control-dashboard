@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { crewNumberFromRoleName, validateDisconnectionTicketDraft } from '../../shared/disconnectionTicketRules';
+import { validateDisconnectionTicketDraft } from '../../shared/disconnectionTicketRules';
 import { createApp } from '../src/app';
 import type { Env } from '../src/env';
 import { clearGuildRoleNamesForTests } from '../src/siteAuth/discordGuildRoles';
@@ -9,12 +9,14 @@ import { asOurApplication, createTestEnv, crewDetails, getPath, MEMBERSHIPS, sen
 const SITE = 'https://race-control-api.test';
 const VEZ_ROLE = '1571641908688588963';
 const VEZ_CHANNEL = '1571641908688588999';
+const FIRESTARTER_ROLE = '1571641908688588944';
+const OUT_OF_CHAMPIONSHIP_ROLE = '1571641908688588998';
 
-/** Ruoli del server letti dal bot: equipaggi "#numero nome" e altri ruoli. */
+/** Ruoli del server Discord: il nome non conta, l'equipaggio si riconosce dall'ID collegato nella scheda. */
 const GUILD_ROLES = [
   { id: VEZ_ROLE, name: '#16 Vez Team Lime' },
-  { id: 'role-44', name: '#44 Firestarter Project' },
-  { id: 'role-99', name: '#99 Fuori campionato' },
+  { id: FIRESTARTER_ROLE, name: '#44 Firestarter Project' },
+  { id: OUT_OF_CHAMPIONSHIP_ROLE, name: '#99 Fuori campionato' },
   { id: 'role-director', name: 'Direttore Gara' },
   { id: 'role-pilot', name: 'Pilota' },
 ];
@@ -24,8 +26,9 @@ const SITE_USERS: Record<string, { id: string; username: string; global_name: st
   'Bearer site-vez': { id: '111', username: 'niko_rc', global_name: 'Niko', roles: [VEZ_ROLE, 'role-pilot'] },
   'Bearer site-vez-2': { id: '222', username: 'luca', global_name: 'Luca', roles: [VEZ_ROLE] },
   'Bearer site-no-crew': { id: '333', username: 'ale', global_name: 'Ale', roles: ['role-pilot'] },
-  'Bearer site-two-crews': { id: '444', username: 'max', global_name: 'Max', roles: [VEZ_ROLE, 'role-44'] },
-  'Bearer site-no-championship': { id: '555', username: 'eva', global_name: 'Eva', roles: ['role-99'] },
+  'Bearer site-two-crews': { id: '444', username: 'max', global_name: 'Max', roles: [VEZ_ROLE, FIRESTARTER_ROLE] },
+  'Bearer site-no-championship': { id: '555', username: 'eva', global_name: 'Eva', roles: [OUT_OF_CHAMPIONSHIP_ROLE] },
+  'Bearer site-vez-and-out': { id: '666', username: 'gio', global_name: 'Gio', roles: [VEZ_ROLE, OUT_OF_CHAMPIONSHIP_ROLE] },
 };
 
 describe('ticket di disconnessione', () => {
@@ -93,28 +96,21 @@ describe('ticket di disconnessione', () => {
     channelStatus = 200;
     env = { ...createTestEnv(), DISCORD_BOT_TOKEN: 'bot-token' };
     handleRequest = createApp((accessToken) => Promise.resolve(MEMBERSHIPS[accessToken] ?? { status: 'invalid-token' }), discordFetch);
-    await handleRequest(sendJson('POST', '/crews', { name: 'Vez Team Lime', number: 16, ...crewDetails(1), discordChannelId: VEZ_CHANNEL }, 'token-director'), env);
+    await handleRequest(
+      sendJson('POST', '/crews', { name: 'Vez Team Lime', number: 16, ...crewDetails(1), discordChannelId: VEZ_CHANNEL, discordRoleId: VEZ_ROLE }, 'token-director'),
+      env,
+    );
     await handleRequest(sendJson('POST', '/crews', { name: 'Firestarter Project', number: 44, ...crewDetails(1) }, 'token-director'), env);
     await handleRequest(sendJson('POST', '/crews', { name: 'Fuori campionato', number: 99, championships: [], color: '#000000' }, 'token-director'), env);
   });
 
-  it('riconosce i ruoli di equipaggio dal nome "#numero …"', () => {
-    expect(crewNumberFromRoleName('#16 Vez Team Lime')).toBe(16);
-    expect(crewNumberFromRoleName('# 7 Team')).toBe(7);
-    expect(crewNumberFromRoleName('#120')).toBe(120);
-    expect(crewNumberFromRoleName('Direttore Gara')).toBeNull();
-    expect(crewNumberFromRoleName('Team #16')).toBeNull();
-    expect(crewNumberFromRoleName('#16x')).toBeNull();
-  });
-
-  it('il sito legge l’equipaggio dal ruolo Discord di chi è entrato, con i nomi dei ruoli letti dal bot', async () => {
+  it('il sito legge l’equipaggio dal ruolo Discord collegato di chi è entrato, senza leggere i ruoli con il bot', async () => {
     expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez')).toEqual({
       status: 200,
       body: { crew: { id: 1, number: 16, name: 'Vez Team Lime', championships: ['Cool1 FIE Championship'] } },
     });
-    // I nomi dei ruoli restano in memoria: la seconda volta il bot non viene richiamato.
     await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez-2');
-    expect(botCalls).toBe(1);
+    expect(botCalls).toBe(0);
   });
 
   it('con il ruolo collegato nella scheda dell’equipaggio non serve il nome del ruolo né il bot', async () => {
@@ -126,7 +122,7 @@ describe('ticket di disconnessione', () => {
       body: { crew: { id: 1, number: 16, name: 'Vez Team Lime', championships: ['Cool1 FIE Championship'] } },
     });
     expect(botCalls).toBe(0);
-    // Il ruolo collegato vale da solo: un altro ruolo "#N" senza equipaggio collegato non crea ambiguità.
+    // Conta solo l'ID collegato: un altro ruolo senza equipaggio collegato non crea ambiguità.
     expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-two-crews')).toMatchObject({ status: 200, body: { crew: { number: 16 } } });
     // Il ticket ricorda il ruolo collegato, che il bot menzionerà con il risultato.
     expect((await submit(report(), 'site-vez')).status).toBe(201);
@@ -135,7 +131,16 @@ describe('ticket di disconnessione', () => {
 
   it('un equipaggio con un altro ruolo collegato non si riconosce più dal nome "#N"', async () => {
     await env.CREWS_DB.prepare("UPDATE crews SET discord_role_id = '1571641908688500000' WHERE number = 16").run();
-    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez')).toMatchObject({ status: 422, body: { error: { code: 'crew-not-found' } } });
+    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez')).toMatchObject({ status: 422, body: { error: { code: 'no-crew-role' } } });
+  });
+
+  it('senza nessun ruolo collegato il nome del ruolo non basta: niente equipaggio e nessun ticket salvato', async () => {
+    // L'equipaggio 16 non ha ruolo collegato e il pilota ha il ruolo chiamato "#16 Vez Team Lime".
+    await env.CREWS_DB.prepare('UPDATE crews SET discord_role_id = NULL WHERE number = 16').run();
+    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez')).toMatchObject({ status: 422, body: { error: { code: 'no-crew-role' } } });
+    expect(await submit(report(), 'site-vez')).toMatchObject({ status: 422, body: { error: { code: 'no-crew-role' } } });
+    expect(await env.CREWS_DB.prepare('SELECT COUNT(*) AS tickets FROM disconnection_tickets').first()).toEqual({ tickets: 0 });
+    expect(botCalls).toBe(0);
   });
 
   it('la Direzione Gara apre e chiude l’invio dei ticket dal sito; chiuso, il sito non può inviarne', async () => {
@@ -167,19 +172,34 @@ describe('ticket di disconnessione', () => {
   });
 
   it('spiega perché non trova l’equipaggio', async () => {
+    await env.CREWS_DB.prepare('UPDATE crews SET discord_role_id = ? WHERE number = 44').bind(FIRESTARTER_ROLE).run();
+    await env.CREWS_DB.prepare('UPDATE crews SET discord_role_id = ? WHERE number = 99').bind(OUT_OF_CHAMPIONSHIP_ROLE).run();
     expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-no-crew')).toMatchObject({ status: 422, body: { error: { code: 'no-crew-role' } } });
+    // I ruoli collegati di due equipaggi: né il modulo né l'invio scelgono un equipaggio.
     expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-two-crews')).toMatchObject({ status: 422, body: { error: { code: 'multiple-crew-roles' } } });
+    expect(await submit(report(), 'site-two-crews')).toMatchObject({ status: 422, body: { error: { code: 'multiple-crew-roles' } } });
+    // Ruolo collegato a un equipaggio senza campionati.
     expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-no-championship')).toMatchObject({ status: 422, body: { error: { code: 'crew-not-found' } } });
-    clearGuildRoleNamesForTests();
-    clearSiteMembersForTests();
+    expect(await env.CREWS_DB.prepare('SELECT COUNT(*) AS tickets FROM disconnection_tickets').first()).toEqual({ tickets: 0 });
+  });
+
+  it('un equipaggio collegato senza campionati non conta: vale quello in campionato, nel modulo e nell’invio', async () => {
+    await env.CREWS_DB.prepare('UPDATE crews SET discord_role_id = ? WHERE number = 99').bind(OUT_OF_CHAMPIONSHIP_ROLE).run();
+    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez-and-out')).toMatchObject({ status: 200, body: { crew: { number: 16 } } });
+    expect(await submit(report(), 'site-vez-and-out')).toMatchObject({ status: 201 });
+    expect(await env.CREWS_DB.prepare('SELECT crew_number AS crewNumber FROM disconnection_tickets').first()).toEqual({ crewNumber: 16 });
+  });
+
+  it('il bot dei ruoli non serve: con il bot spento o senza token l’equipaggio collegato si riconosce', async () => {
     isBotWorking = false;
-    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez')).toMatchObject({ status: 503, body: { error: { code: 'bot-unavailable' } } });
-    // Senza token del bot configurato.
-    clearGuildRoleNamesForTests();
+    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez')).toMatchObject({ status: 200, body: { crew: { number: 16 } } });
+    // Anche senza ruolo collegato la risposta non dipende dal bot.
+    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-no-crew')).toMatchObject({ status: 422, body: { error: { code: 'no-crew-role' } } });
     clearSiteMembersForTests();
     isBotWorking = true;
     env = { ...env, DISCORD_BOT_TOKEN: undefined };
-    expect((await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez')).status).toBe(503);
+    expect(await siteRequest('GET', '/public/disconnection-tickets/crew', 'site-vez')).toMatchObject({ status: 200, body: { crew: { number: 16 } } });
+    expect(botCalls).toBe(0);
   });
 
   it('il ticket prende l’equipaggio dal ruolo (non da ciò che manda il sito); l’app lo chiude con il dettaglio del calcolo', async () => {

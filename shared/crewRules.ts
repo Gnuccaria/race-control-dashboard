@@ -51,7 +51,8 @@ export interface CrewDraft {
   readonly discordChannelId?: string | null;
   /**
    * ID del ruolo Discord dell'equipaggio: chi lo ha appartiene all'equipaggio (ticket e proteste del sito).
-   * Facoltativo (senza, l'equipaggio si riconosce dal nome del ruolo "#N ..."); assente come il canale nei dati da CSV.
+   * Facoltativo: senza ruolo collegato i piloti dell'equipaggio non possono mandare ticket né proteste dal sito;
+   * assente come il canale nei dati da CSV.
    */
   readonly discordRoleId?: string | null;
 }
