@@ -57,6 +57,16 @@ export interface CrewDraft {
   readonly discordRoleId?: string | null;
 }
 
+/**
+ * Ruolo del server Discord della lega, per scegliere quello dell'equipaggio nell'app (il nome serve solo a chi
+ * sceglie: l'equipaggio si riconosce dall'ID). linkedCrew: l'equipaggio a cui è già collegato, se c'è.
+ */
+export interface DiscordRoleOption {
+  readonly id: string;
+  readonly name: string;
+  readonly linkedCrew: { readonly id: number; readonly number: number; readonly name: string } | null;
+}
+
 /** Equipaggio come salvato dal server. */
 export interface SavedCrew extends CrewDraft {
   readonly id: number;
